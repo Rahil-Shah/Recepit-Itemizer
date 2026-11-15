@@ -40,6 +40,7 @@ import { registerAdminBackup, BACKUP_RATE_LIMIT } from "./admin-backup.mjs";
 import { registerAdminMetrics, ADMIN_RATE_LIMIT } from "./admin-metrics.mjs";
 import { registerReceiptShare, SHARE_RATE_LIMIT, SHARED_EDIT_RATE_LIMIT } from "./receipt-share.mjs";
 import { isVercel } from "./deployment.mjs";
+import { MAX_IMAGE_CHARS, parseImageDataUrl } from "./photos.mjs";
 import { registerApiTokens, TOKEN_RATE_LIMIT } from "./api-tokens.mjs";
 import { registerMcp, MCP_RATE_LIMIT, MCP_ADDRESS_RATE_LIMIT } from "./mcp.mjs";
 import {
@@ -414,22 +415,6 @@ export function createApp({ prisma, plaid }) {
   const MAX_AMOUNT = 1e8;
   // Must match Domain.AssignmentMode in src/domain/models.ts.
   const ASSIGNMENT_MODES = new Set(["equal", "percentage", "amount"]);
-  // Receipt photos are stored as base64. The browser downscales before sending
-  // (see ReceiptImageService), so anything beyond ~8mb of base64 (~6mb of image)
-  // is well past a legible receipt photo and gets rejected rather than stored.
-  const MAX_IMAGE_CHARS = 8 * 1024 * 1024;
-  const IMAGE_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "application/pdf"]);
-  const IMAGE_DATA_URL_RE = /^data:([a-z]+\/[a-z0-9.+-]+);base64,([A-Za-z0-9+/=]+)$/;
-
-  // Splits a data: URL into the pieces the columns hold, or returns null when it
-  // isn't an image data URL this server is willing to store.
-  function parseImageDataUrl(value) {
-    const match = IMAGE_DATA_URL_RE.exec(value);
-    if (!match) return null;
-    const [, mimeType, data] = match;
-    if (!IMAGE_MIME_TYPES.has(mimeType) || data.length === 0) return null;
-    return { mimeType, data };
-  }
 
   // Thrown from inside the save transaction to roll it back and answer 400.
   class BadRequestError extends Error {}
