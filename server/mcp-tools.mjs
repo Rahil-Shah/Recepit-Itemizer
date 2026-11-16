@@ -19,24 +19,35 @@
 // on, so it cannot overwrite a change made in the meantime (in the app, or
 // through a share link).
 //
-// Arguments are checked here, field by field, against the same limits the
-// REST routes apply. A bad argument comes back as a tool error the model can
-// read and correct, not as a protocol error.
+// Arguments are checked field by field (server/mcp-args.mjs) against the same
+// limits the REST routes apply.
 
 import { ensureSelfPerson } from "./people.mjs";
 import { calculateSplit, personBreakdown, describeSplit } from "./split.mjs";
 import { maxReceiptsPerUser } from "./access.mjs";
 import { normalizeStoredItemCode } from "./identification.mjs";
 import { SCOPE_READ, SCOPE_WRITE } from "./api-tokens.mjs";
-
-/** A problem with the call that the assistant can fix, shown to it as-is. */
-export class ToolError extends Error {}
+import {
+  MAX_AMOUNT,
+  ToolError,
+  amount,
+  bool,
+  checkKeys,
+  dateRange,
+  day,
+  fromCents,
+  id,
+  integer,
+  isPlainObject,
+  list,
+  text,
+  toCents,
+  toNumber
+} from "./mcp-args.mjs";
 
 // Same ceilings as a receipt saved through the REST API (server/app.mjs).
 const MAX_LINES = 500;
 const MAX_ASSIGNMENTS = 5000;
-const MAX_TEXT = 200;
-const MAX_AMOUNT = 1e8;
 const MAX_PEOPLE_PER_ACCOUNT = 10;
 const MAX_PEOPLE_PER_ITEM = 20;
 const MAX_LIST = 50;
@@ -49,96 +60,6 @@ const SELF_NAMES = new Set(["me", "myself", "i", "you", "self", "owner"]);
 // Interactive transactions default to five seconds, which a 500-line receipt
 // on a slow connection could exceed.
 const TRANSACTION_OPTIONS = { timeout: 20_000, maxWait: 10_000 };
-
-// --- Arguments ---------------------------------------------------------------
-
-const isPlainObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
-const toNumber = (value) => (value === null || value === undefined ? null : Number(value));
-const toCents = (value) => Math.round(Number(value) * 100);
-const fromCents = (cents) => cents / 100;
-const day = (date) => date.toISOString().slice(0, 10);
-
-function checkKeys(object, allowed, where) {
-  for (const key of Object.keys(object)) {
-    if (!allowed.includes(key)) {
-      throw new ToolError(`Unknown argument "${key}"${where ? ` in ${where}` : ""}. Allowed: ${allowed.join(", ")}.`);
-    }
-  }
-}
-
-function text(value, name, { required = false, max = MAX_TEXT } = {}) {
-  if (value === undefined || value === null) {
-    if (required) throw new ToolError(`${name} is required.`);
-    return null;
-  }
-  if (typeof value !== "string") throw new ToolError(`${name} must be a string.`);
-  // toWellFormed: a lone surrogate would make Postgres refuse the row.
-  const cleaned = value.toWellFormed().replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim();
-  if (!cleaned) {
-    if (required) throw new ToolError(`${name} must not be empty.`);
-    return null;
-  }
-  if (cleaned.length > max) throw new ToolError(`${name} must be at most ${max} characters.`);
-  return cleaned;
-}
-
-function amount(value, name, { required = false } = {}) {
-  if (value === undefined || value === null) {
-    if (required) throw new ToolError(`${name} is required.`);
-    return null;
-  }
-  if (typeof value !== "number" || !Number.isFinite(value) || Math.abs(value) >= MAX_AMOUNT) {
-    throw new ToolError(`${name} must be a number (dollars and cents, e.g. 3.49).`);
-  }
-  return Math.round(value * 100) / 100;
-}
-
-function integer(value, name, { min, max, fallback }) {
-  if (value === undefined || value === null) return fallback;
-  if (!Number.isInteger(value) || value < min || value > max) {
-    throw new ToolError(`${name} must be a whole number from ${min} to ${max}.`);
-  }
-  return value;
-}
-
-function bool(value, name, fallback = false) {
-  if (value === undefined || value === null) return fallback;
-  if (typeof value !== "boolean") throw new ToolError(`${name} must be true or false.`);
-  return value;
-}
-
-function list(value, name, { required = false, max }) {
-  if (value === undefined || value === null) {
-    if (required) throw new ToolError(`${name} is required.`);
-    return [];
-  }
-  if (!Array.isArray(value)) throw new ToolError(`${name} must be a list.`);
-  if (required && value.length === 0) throw new ToolError(`${name} must not be empty.`);
-  if (value.length > max) throw new ToolError(`${name} can hold at most ${max} entries.`);
-  return value;
-}
-
-function id(value, name) {
-  if (typeof value !== "string" || !/^[\w-]{1,64}$/.test(value)) throw new ToolError(`${name} must be an id from Receipt Ring.`);
-  return value;
-}
-
-/** "2026-03-01" as the start (or, with endOfDay, the end) of that UTC day. */
-function dateArg(value, name, { endOfDay = false } = {}) {
-  if (value === undefined || value === null) return null;
-  const match = typeof value === "string" ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(value) : null;
-  const date = match ? new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]))) : null;
-  if (!date || day(date) !== value) throw new ToolError(`${name} must be a date written YYYY-MM-DD.`);
-  return endOfDay ? new Date(date.getTime() + 24 * 60 * 60 * 1000 - 1) : date;
-}
-
-function dateRange(args) {
-  const from = dateArg(args.from, "from");
-  const to = dateArg(args.to, "to", { endOfDay: true });
-  if (from && to && from > to) throw new ToolError("from must be on or before to.");
-  if (!from && !to) return undefined;
-  return { ...(from ? { gte: from } : {}), ...(to ? { lte: to } : {}) };
-}
 
 // --- Reading receipts --------------------------------------------------------
 
