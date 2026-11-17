@@ -1,12 +1,32 @@
 // Education expenses (food and rent): the food summary, the PDF / spreadsheet
 // export, and the admin's all-spending CSV.
 
-import { parseMonthParam, getMonthRange, getUtcMonthRange, getYearRange, getUtcYearRange } from "./month.mjs";
+import {
+  parseMonthParam,
+  getMonthRange,
+  getUtcMonthRange,
+  getYearRange,
+  getUtcYearRange,
+  getZonedMonthRange,
+  getZonedYearRange,
+  isTimeZone,
+  zonedDate
+} from "./month.mjs";
 import { exportFileName, parseExportFormat, parseExportPeriod, EXPORT_FORMATS } from "./education-export.mjs";
 import { buildSpendingCsv, spendingExportFileName } from "./spending-export.mjs";
 import { summariseReceiptFood } from "./food-share.mjs";
 import { isVercel } from "./deployment.mjs";
 import { toNumber } from "./validation.mjs";
+
+const TZ_ERROR = "tz must be an IANA time zone, such as America/Chicago.";
+
+// The caller's time zone from ?tz=, null when none was sent (the windows then
+// fall back to this server's clock, as they did before the parameter
+// existed), or undefined when one was sent that is not a time zone.
+function timeZoneParam(query) {
+  if (query.tz === undefined || query.tz === "") return null;
+  return isTimeZone(query.tz) ? query.tz : undefined;
+}
 
 export function registerEducation(app, { requireAuth, requireAdmin, prisma, exportGuards = [], spendingExportGuards = [] }) {
   // GET /api/receipts/food-summary?month=YYYY-MM - Get food spending totals
@@ -18,6 +38,8 @@ export function registerEducation(app, { requireAuth, requireAdmin, prisma, expo
   // row per shop and keep the individual items behind a disclosure.
   app.get("/api/receipts/food-summary", requireAuth, async (req, res) => {
     try {
+      const timeZone = timeZoneParam(req.query);
+      if (timeZone === undefined) return res.status(400).json({ error: TZ_ERROR });
       let window = null;
       if (req.query.month) {
         const parsed = parseMonthParam(req.query.month);
@@ -25,12 +47,14 @@ export function registerEducation(app, { requireAuth, requireAdmin, prisma, expo
           return res.status(400).json({ error: "month must be in YYYY-MM format." });
         }
         window = {
-          local: getMonthRange(parsed.year, parsed.month),
+          local: timeZone
+            ? getZonedMonthRange(parsed.year, parsed.month, timeZone)
+            : getMonthRange(parsed.year, parsed.month),
           utc: getUtcMonthRange(parsed.year, parsed.month)
         };
       }
 
-      const { foodTotal, foodReceipts, foodTransactions } = await loadFoodSummary(req, window);
+      const { foodTotal, foodReceipts, foodTransactions } = await loadFoodSummary(req, window, timeZone);
       res.json({
         foodTotal,
         // The photo's type is only for the spreadsheet export; the list only
@@ -51,7 +75,7 @@ export function registerEducation(app, { requireAuth, requireAdmin, prisma, expo
   // while bank transaction dates are calendar dates stored as UTC midnight (see
   // server/bank.mjs), so their window must be UTC — a local-time window would
   // clip the first or last day of the period.
-  async function loadFoodSummary(req, window) {
+  async function loadFoodSummary(req, window, timeZone = null) {
     const receiptFood = { lines: { some: { isFood: true, ignored: false } } };
     const receiptWhere = { userId: req.userId, ...receiptFood };
     // A transaction whose attached receipt has food lines counts through those
@@ -110,7 +134,8 @@ export function registerEducation(app, { requireAuth, requireAdmin, prisma, expo
           {
             id: receipt.id,
             storeName: receipt.storeName,
-            date: receipt.createdAt.toISOString().slice(0, 10),
+            // The day it was saved, on the user's calendar when it is known.
+            date: timeZone ? zonedDate(receipt.createdAt, timeZone) : receipt.createdAt.toISOString().slice(0, 10),
             tax: toNumber(receipt.tax),
             lines: receipt.lines.map((line) => ({
               id: line.id,
@@ -173,6 +198,8 @@ export function registerEducation(app, { requireAuth, requireAdmin, prisma, expo
     if (period.error) {
       return res.status(400).json({ error: period.error });
     }
+    const timeZone = timeZoneParam(req.query);
+    if (timeZone === undefined) return res.status(400).json({ error: TZ_ERROR });
     const format = parseExportFormat(req.query.format);
     if (!format) {
       return res.status(400).json({ error: "format must be xlsx or pdf." });
@@ -181,13 +208,21 @@ export function registerEducation(app, { requireAuth, requireAdmin, prisma, expo
     try {
       const window =
         period.kind === "month"
-          ? { local: getMonthRange(period.year, period.month), utc: getUtcMonthRange(period.year, period.month) }
-          : { local: getYearRange(period.year), utc: getUtcYearRange(period.year) };
+          ? {
+              local: timeZone
+                ? getZonedMonthRange(period.year, period.month, timeZone)
+                : getMonthRange(period.year, period.month),
+              utc: getUtcMonthRange(period.year, period.month)
+            }
+          : {
+              local: timeZone ? getZonedYearRange(period.year, timeZone) : getYearRange(period.year),
+              utc: getUtcYearRange(period.year)
+            };
       const rentWhere = { userId: req.userId, year: period.year };
       if (period.kind === "month") rentWhere.month = period.month;
 
       const [food, rentEntries] = await Promise.all([
-        loadFoodSummary(req, window),
+        loadFoodSummary(req, window, timeZone),
         prisma.rentEntry.findMany({ where: rentWhere, omit: { photoData: true } })
       ]);
 

@@ -86,6 +86,9 @@ namespace ReceiptRing.Services {
     tax: number | null;
     total: number | null;
     createdAt: string;
+    // The receipt's version. Sent back with an edit so a save based on a copy
+    // that has since changed elsewhere is refused rather than overwriting it.
+    updatedAt?: string;
     // Whether a photo was stored with this receipt. The image itself is loaded
     // on demand from imageUrl(), never inlined in the history payload.
     hasImage: boolean;
@@ -147,6 +150,19 @@ namespace ReceiptRing.Services {
     path: string;
   }
 
+  /**
+   * This browser's IANA time zone ("America/Chicago"), or "" when it cannot
+   * say. Sent with requests for a month or a year, so the server's idea of
+   * where a month starts and ends matches what the screen shows.
+   */
+  export function browserTimeZone(): string {
+    try {
+      return Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+    } catch {
+      return "";
+    }
+  }
+
   export class ReceiptApiService {
     // The photo lives behind the session cookie, so it is fetched from the API
     // like any other request rather than linked from a public path.
@@ -172,12 +188,18 @@ namespace ReceiptRing.Services {
      * imageDataUrl leaves the photo already stored with it untouched -- the
      * browser never has that image to send back.
      */
-    async update(id: string, payload: SaveReceiptPayload): Promise<SavedReceiptSummary> {
+    async update(id: string, payload: SaveReceiptPayload, expectedUpdatedAt?: string): Promise<SavedReceiptSummary> {
       const response = await fetch(`/api/receipts/${encodeURIComponent(id)}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
+        body: JSON.stringify(expectedUpdatedAt ? { ...payload, expectedUpdatedAt } : payload)
       });
+      if (response.status === 409) {
+        // Someone else (a share link, an assistant, another tab) saved this
+        // receipt first. The server's sentence says what to do about it.
+        const body = (await response.json().catch(() => ({}))) as { error?: string };
+        throw new Error(body.error || "This receipt changed since you opened it. Reload it and try again.");
+      }
       if (!response.ok) {
         const message = await response.text();
         throw new Error(`Update failed (${response.status}): ${message}`);
@@ -258,9 +280,13 @@ namespace ReceiptRing.Services {
     }
 
     async getFoodSummary(month?: string): Promise<FoodSummary> {
-      const url = month
-        ? `/api/receipts/food-summary?month=${encodeURIComponent(month)}`
-        : "/api/receipts/food-summary";
+      // The time zone lets the server draw the month where this browser does.
+      const zone = browserTimeZone();
+      const params = [
+        ...(month ? [`month=${encodeURIComponent(month)}`] : []),
+        ...(zone ? [`tz=${encodeURIComponent(zone)}`] : [])
+      ];
+      const url = params.length > 0 ? `/api/receipts/food-summary?${params.join("&")}` : "/api/receipts/food-summary";
       const response = await fetch(url);
       if (!response.ok) {
         throw new Error(`Could not load food summary (${response.status}).`);

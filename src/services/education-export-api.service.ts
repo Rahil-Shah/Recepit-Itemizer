@@ -76,10 +76,13 @@ namespace ReceiptRing.Services {
       format: EducationExportFormat = "xlsx",
       signal?: AbortSignal
     ): Promise<EducationExportFile> {
-      const url = educationExportUrl(period, format);
-      if (!url) {
+      const plain = educationExportUrl(period, format);
+      if (!plain) {
         throw new Error("Choose a month or a year to export.");
       }
+      // So the period covers the same receipts the screen lists under it.
+      const zone = browserTimeZone();
+      const url = zone ? `${plain}&tz=${encodeURIComponent(zone)}` : plain;
 
       const response = await fetch(url, { signal });
       if (!response.ok) {

@@ -73,7 +73,7 @@ export const ROUTES = [
   ["get", "/shared-receipts/{token}", "Read a receipt through its public link", { auth: "none", tag: "Sharing", response: "SharedReceipt", params: [idParam("token", "The token from the link")] }],
   ["put", "/shared-receipts/{token}", "Edit a receipt through a link that allows it", { auth: "none", tag: "Sharing", body: "EditSharedReceipt", response: "SharedReceipt", params: [idParam("token", "The token from the link")] }],
   ["patch", "/receipts/{receiptId}/lines/{lineId}", "Flag a line as food", { auth: "user", tag: "Receipts", params: [idParam("receiptId", "Receipt id"), idParam("lineId", "Line id")] }],
-  ["get", "/receipts/food-summary", "The owner's food spend for a month", { auth: "user", tag: "Receipts", query: [queryParam("month", "YYYY-MM")] }],
+  ["get", "/receipts/food-summary", "The owner's food spend for a month", { auth: "user", tag: "Receipts", query: [queryParam("month", "YYYY-MM"), queryParam("tz", "IANA time zone the month is read in, e.g. America/Chicago")] }],
   ["patch", "/receipts/{receiptId}/link-transaction", "Attach a receipt to a bank transaction", { auth: "admin", tag: "Bank", params: [idParam("receiptId", "Receipt id")] }],
   ["delete", "/receipts/{receiptId}/link-transaction", "Detach a receipt from its transaction", { auth: "admin", tag: "Bank", params: [idParam("receiptId", "Receipt id")] }],
 
@@ -84,7 +84,7 @@ export const ROUTES = [
   ["delete", "/rent-entries/{entryId}", "Delete a rent payment", { auth: "user", tag: "Rent", params: [idParam("entryId", "Rent entry id")] }],
   ["get", "/rent-entries/{entryId}/photo", "The proof-of-payment file (binary)", { auth: "user", tag: "Rent", params: [idParam("entryId", "Rent entry id")], binary: true }],
 
-  ["get", "/education-expenses/export", "Education expenses as a PDF or spreadsheet", { auth: "user", tag: "Exports", query: [queryParam("month", "YYYY-MM"), queryParam("year", "YYYY"), queryParam("format", "pdf or xlsx")], binary: true }],
+  ["get", "/education-expenses/export", "Education expenses as a PDF or spreadsheet", { auth: "user", tag: "Exports", query: [queryParam("month", "YYYY-MM"), queryParam("year", "YYYY"), queryParam("format", "pdf or xlsx"), queryParam("tz", "IANA time zone the period is read in")], binary: true }],
   ["get", "/spending/export", "All spending as CSV", { auth: "admin", tag: "Exports", binary: true }],
 
   ["get", "/plaid/link-token", "Start Plaid Link", { auth: "admin", tag: "Bank" }],

@@ -17,7 +17,8 @@
     "serve": "prisma generate && node server.mjs",
     "start": "npm run build && node server.mjs",
     "dev": "node --watch server.mjs",
-    "coverage": "node scripts/coverage.mjs"
+    "coverage": "node scripts/coverage.mjs",
+    "check:migrations": "node scripts/check-migrations.mjs"
   },
   "engines": {
     "node": ">=20.19"

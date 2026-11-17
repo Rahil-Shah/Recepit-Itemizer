@@ -41,6 +41,8 @@ model Session {
   createdAt DateTime @default(now())
 
   @@index([userId])
+  // The purge of expired sessions filters on this alone.
+  @@index([expiresAt])
   @@map("sessions")
 }
 
@@ -157,7 +159,6 @@ model BankConnection {
   createdAt         DateTime      @default(now())
   updatedAt         DateTime      @updatedAt
 
-  @@index([userId])
   @@index([userId, institutionId])
   @@map("bank_connections")
 }
@@ -195,10 +196,12 @@ model BankTransaction {
   isFood          Boolean     @default(false)
   linkedReceiptId String?     @unique
   linkedReceipt   Receipt?    @relation(fields: [linkedReceiptId], references: [id], onDelete: SetNull)
+  rentEntry       RentEntry?
   createdAt       DateTime    @default(now())
   updatedAt       DateTime    @updatedAt
 
-  @@index([accountId])
+  // Listing an account's transactions newest first, and the month windows.
+  @@index([accountId, date])
   @@map("bank_transactions")
 }
 
@@ -233,7 +236,8 @@ model Receipt {
   createdAt         DateTime         @default(now())
   updatedAt         DateTime         @updatedAt
 
-  @@index([userId])
+  // History lists one account's receipts newest first.
+  @@index([userId, createdAt])
   @@map("receipts")
 }
 
@@ -291,7 +295,6 @@ model ReceiptLine {
   createdAt            DateTime         @default(now())
   updatedAt            DateTime         @updatedAt
 
-  @@index([receiptId])
   @@index([receiptId, isFood])
   @@index([receiptId, resolvedName])
   @@map("receipt_lines")
@@ -323,7 +326,6 @@ model ItemAlias {
   updatedAt      DateTime @updatedAt
 
   @@unique([userId, storeKey, lookupKey])
-  @@index([userId])
   @@map("item_aliases")
 }
 
@@ -341,7 +343,6 @@ model AccountPerson {
   updatedAt DateTime @updatedAt
 
   @@unique([userId, name])
-  @@index([userId])
   @@index([userId, isSelf])
   @@map("account_people")
 }
@@ -357,7 +358,6 @@ model Person {
   updatedAt       DateTime         @updatedAt
 
   @@unique([receiptId, accountPersonId])
-  @@index([receiptId])
   @@index([accountPersonId])
   @@map("people")
 }
@@ -369,12 +369,11 @@ model LineAssignment {
   personId  String
   person    Person      @relation(fields: [personId], references: [id], onDelete: Cascade)
   mode      String      @default("equal")
-  value     Decimal     @default(0) @db.Decimal(10, 2)
+  value     Decimal     @default(0) @db.Decimal(12, 4)
   createdAt DateTime    @default(now())
   updatedAt DateTime    @updatedAt
 
   @@unique([lineId, personId])
-  @@index([lineId])
   @@index([personId])
   @@map("line_assignments")
 }
@@ -392,12 +391,12 @@ model RateLimit {
 }
 
 model RentEntry {
-  id                String   @id @default(cuid())
+  id                String           @id @default(cuid())
   userId            String
-  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user              User             @relation(fields: [userId], references: [id], onDelete: Cascade)
   year              Int
   month             Int
-  amount            Decimal  @db.Decimal(10, 2)
+  amount            Decimal          @db.Decimal(10, 2)
   propertyName      String?
   date              DateTime
   photoData         String?
@@ -405,11 +404,11 @@ model RentEntry {
   // Set when the entry was created straight from a bank transaction in the
   // budgeting view. It is what lets that row keep showing "Rent" after a
   // reload, and what the "remove rent payment" action looks the entry up by.
-  bankTransactionId String?  @unique
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
+  bankTransactionId String?          @unique
+  bankTransaction   BankTransaction? @relation(fields: [bankTransactionId], references: [id], onDelete: SetNull)
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
 
   @@unique([userId, year, month])
-  @@index([userId, year, month])
   @@map("rent_entries")
 }

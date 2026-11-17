@@ -1523,7 +1523,7 @@ namespace ReceiptRing.App {
 
       try {
         if (editing) {
-          const saved = await this.receiptApiService.update(editing.id, payload);
+          const saved = await this.receiptApiService.update(editing.id, payload, editing.updatedAt);
           this.setSaveStatus("Changes saved.");
           // Picks up the new store name for the banner.
           if (this.editingReceipt?.id === saved.id) {
