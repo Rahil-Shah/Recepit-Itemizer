@@ -33,6 +33,7 @@ import {
   amount,
   bool,
   checkKeys,
+  choice,
   dateRange,
   day,
   fromCents,
@@ -1109,8 +1110,7 @@ export const TOOLS = [
       requireWrite(ctx);
       checkKeys(args, ["store_name", "category", "tax", "items"]);
       const storeName = text(args.store_name, "store_name");
-      const category = args.category === undefined ? "Groceries" : args.category;
-      if (!CATEGORIES.includes(category)) throw new ToolError(`category must be one of ${CATEGORIES.join(", ")}.`);
+      const category = choice(args.category, "category", CATEGORIES, "Groceries");
       const tax = amount(args.tax, "tax") ?? 0;
       const items = newItems(args.items, "items", { required: true });
 

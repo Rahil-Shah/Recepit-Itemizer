@@ -97,3 +97,13 @@ export function dateRange(args) {
   if (!from && !to) return undefined;
   return { ...(from ? { gte: from } : {}), ...(to ? { lte: to } : {}) };
 }
+
+/** One of a fixed set of words. */
+export function choice(value, name, options, fallback) {
+  if (value === undefined || value === null) {
+    if (fallback === undefined) throw new ToolError(`${name} is required: one of ${options.join(", ")}.`);
+    return fallback;
+  }
+  if (!options.includes(value)) throw new ToolError(`${name} must be one of ${options.join(", ")}.`);
+  return value;
+}
