@@ -47,7 +47,26 @@ const PORT = Number(process.env.PORT) || 4173;
 export default app;
 
 if (isMain) {
-  app.listen(PORT, () => {
+  const server = app.listen(PORT, () => {
     console.log(`Receipt Ring running at http://localhost:${PORT}`);
   });
+
+  // A deploy or a restart sends SIGTERM. Stop taking connections, let the
+  // requests in flight finish, release the database pool, then go -- rather
+  // than being killed mid-write. A second signal, or ten seconds, ends it
+  // regardless.
+  let stopping = false;
+  const shutdown = (signal) => {
+    if (stopping) process.exit(1);
+    stopping = true;
+    console.log(`${signal} received, shutting down.`);
+    setTimeout(() => process.exit(1), 10_000).unref();
+    server.close(async () => {
+      await prisma.$disconnect().catch(() => {});
+      process.exit(0);
+    });
+    server.closeIdleConnections?.();
+  };
+  process.on("SIGTERM", () => shutdown("SIGTERM"));
+  process.on("SIGINT", () => shutdown("SIGINT"));
 }

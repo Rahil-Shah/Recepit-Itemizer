@@ -70,8 +70,12 @@ test("admin budgets: link a bank, sort the month with AI, work the transaction m
   assert.match(ui.text("#budgetLegend"), /Groceries/);
 
   // Without Plaid Link loaded, connecting says so.
+  // Plaid Link is fetched on demand; here the fetch fails.
   ui.click("#connectBankButton");
+  const plaidScript = await ui.waitFor(() => ui.document.querySelector('script[src*="cdn.plaid.com"]'));
+  plaidScript.dispatchEvent(new ui.window.Event("error"));
   await ui.waitFor(() => /Plaid Link failed to load/.test(ui.text("#bankStatus")));
+  assert.equal(ui.document.querySelector('script[src*="cdn.plaid.com"]'), null);
 
   fakePlaidLink(ui);
   plaid.pages.push({

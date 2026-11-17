@@ -17,6 +17,10 @@ jobs:
       - run: npm ci
       - run: npx prisma generate
       - run: npm run check
+      # Known vulnerabilities in what ships (dev tooling is not deployed).
+      - run: npm audit --omit=dev --audit-level=high
+      # The schema and the migrations must describe the same database.
+      - run: npm run check:migrations
       # Every test, with coverage; fails under 80% of lines (scripts/coverage.mjs).
       # The route and UI tests bring their own database (PGlite), so no
       # service container is needed.

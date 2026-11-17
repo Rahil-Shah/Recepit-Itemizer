@@ -1723,7 +1723,8 @@
       </section>
     </div>
 
-    <script src="https://cdn.plaid.com/link/v2/stable/link-initialize.js"></script>
-    <script src="app.js"></script>
+    <!-- Plaid Link is loaded on demand, when an admin connects a bank
+         (Services.loadPlaidLink). -->
+    <script src="app.js" defer></script>
   </body>
 </html>

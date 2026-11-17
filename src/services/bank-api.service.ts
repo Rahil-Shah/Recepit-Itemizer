@@ -31,6 +31,42 @@ declare const Plaid: {
 };
 
 namespace ReceiptRing.Services {
+  const PLAID_LINK_SRC = "https://cdn.plaid.com/link/v2/stable/link-initialize.js";
+  const PLAID_LINK_TIMEOUT_MS = 15000;
+  let plaidLinkLoading: Promise<boolean> | null = null;
+
+  /**
+   * Loads Plaid Link the first time a bank is connected, and resolves to
+   * whether it is there to use. It used to be a script tag on the page, which
+   * every visitor downloaded -- the landing page and regular accounts
+   * included, though only an admin connecting a bank ever calls it.
+   *
+   * A failed load is not remembered, so trying again really tries again.
+   */
+  export function loadPlaidLink(): Promise<boolean> {
+    if (typeof Plaid !== "undefined") return Promise.resolve(true);
+    if (plaidLinkLoading) return plaidLinkLoading;
+
+    plaidLinkLoading = new Promise<boolean>((resolve) => {
+      const script = document.createElement("script");
+      const finish = (loaded: boolean): void => {
+        window.clearTimeout(timer);
+        if (!loaded) {
+          script.remove();
+          plaidLinkLoading = null;
+        }
+        resolve(loaded);
+      };
+      const timer = window.setTimeout(() => finish(false), PLAID_LINK_TIMEOUT_MS);
+      script.src = PLAID_LINK_SRC;
+      script.async = true;
+      script.addEventListener("load", () => finish(typeof Plaid !== "undefined"));
+      script.addEventListener("error", () => finish(false));
+      document.head.appendChild(script);
+    });
+    return plaidLinkLoading;
+  }
+
   export interface BankTransaction {
     id: string;
     date: string;

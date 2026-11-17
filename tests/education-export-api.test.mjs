@@ -87,7 +87,9 @@ test("download fetches the PDF and names it as the server did", async () => {
   );
 
   const file = await service.download({ kind: "month", month: "2026-08" }, "pdf", signal);
-  assert.equal(calls[0].url, "/api/education-expenses/export?month=2026-08&format=pdf");
+  // The browser's time zone rides along, so the server reads the month where the screen does.
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  assert.equal(calls[0].url, `/api/education-expenses/export?month=2026-08&format=pdf&tz=${encodeURIComponent(zone)}`);
   assert.equal(calls[0].init.signal, signal, "Cancel's signal reaches the fetch");
   assert.equal(file.fileName, "education-expenses-2026-08.pdf");
   assert.equal(file.blob, "file");

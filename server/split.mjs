@@ -9,43 +9,11 @@
 //
 // Pure: no Prisma, no Express. Everything is whole-cent integer arithmetic.
 
-import { createCentLedger, getLineShares, toCents } from "./food-share.mjs";
+import { createCentLedger, distributeProportionally, getLineShares, toCents } from "./food-share.mjs";
 
-const EPSILON = 1e-9;
-
-/**
- * Split a cent total across weights so the parts sum back to it exactly,
- * giving the leftover cents to the largest fractional remainders. Equal
- * remainders go to the lowest `tiebreak` first, then in order. The same rule
- * as the client's distributeProportionally (food-share.mjs has a simpler one
- * without the tiebreak, which the tax split here needs).
- */
-export function distributeProportionally(totalCents, weights, tiebreak = []) {
-  const weightSum = weights.reduce((sum, weight) => sum + weight, 0);
-  if (weightSum === 0 || totalCents === 0) return weights.map(() => 0);
-
-  const exact = weights.map((weight) => (weight / weightSum) * totalCents);
-  const result = exact.map((value) => Math.trunc(value));
-  let remainder = totalCents - result.reduce((sum, value) => sum + value, 0);
-  const step = remainder < 0 ? -1 : 1;
-
-  const byFraction = exact
-    .map((value, index) => ({ index, fraction: Math.abs(value - result[index]) }))
-    .sort(
-      (left, right) =>
-        (Math.abs(right.fraction - left.fraction) > EPSILON ? right.fraction - left.fraction : 0) ||
-        (tiebreak[left.index] ?? 0) - (tiebreak[right.index] ?? 0) ||
-        left.index - right.index
-    );
-
-  for (const { index } of byFraction) {
-    if (remainder === 0) break;
-    result[index] += step;
-    remainder -= step;
-  }
-
-  return result;
-}
+// The proportional split lives in food-share.mjs with the rest of the cent
+// arithmetic; re-exported because callers of this module expect it here.
+export { distributeProportionally };
 
 // food-share.mjs keys shares by accountPersonId; here a person is just `id`.
 const asShareInput = (assignments) =>

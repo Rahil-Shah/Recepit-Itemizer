@@ -4,8 +4,8 @@
   "private": true,
   "description": "Minimal receipt itemizer and spending category ring.",
   "scripts": {
-    "build": "prisma generate && tsc -p tsconfig.json && tsc -p tsconfig.shared.json",
-    "vercel-build": "prisma generate && prisma migrate deploy && tsc -p tsconfig.json && tsc -p tsconfig.shared.json",
+    "build": "prisma generate && tsc -p tsconfig.json && tsc -p tsconfig.shared.json && npm run minify",
+    "vercel-build": "prisma generate && prisma migrate deploy && tsc -p tsconfig.json && tsc -p tsconfig.shared.json && npm run minify",
     "check": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.shared.json",
     "build:tests": "tsc -p tests/tsconfig.json && tsc -p tests/tsconfig.app.json && tsc -p tests/tsconfig.shared.json && node tests/helpers/wrap-bundle.mjs",
     "test": "prisma generate && npm run build:tests && node --test tests/*.test.mjs",
@@ -18,7 +18,8 @@
     "start": "npm run build && node server.mjs",
     "dev": "node --watch server.mjs",
     "coverage": "node scripts/coverage.mjs",
-    "check:migrations": "node scripts/check-migrations.mjs"
+    "check:migrations": "node scripts/check-migrations.mjs",
+    "minify": "esbuild public/app.js public/shared.js --minify --target=es2020 --outdir=public --allow-overwrite --log-level=warning"
   },
   "engines": {
     "node": ">=20.19"
@@ -26,6 +27,7 @@
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.8",
     "@electric-sql/pglite-socket": "^0.2.11",
+    "esbuild": "^0.28.2",
     "jsdom": "^30.1.2",
     "monocart-coverage-reports": "^2.13.1",
     "typescript": "^5.8.3"

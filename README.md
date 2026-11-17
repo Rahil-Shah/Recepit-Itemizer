@@ -24,7 +24,8 @@ To use the advanced AI features of Gemini for parsing receipt items, the applica
 6. **Admin accounts and everyone else**: `ADMIN_EMAILS` lists the accounts that may spend the shared `GEMINI_API_KEY` from `.env` and use the Plaid integration. Every other account brings its own Gemini key and never touches the bank side. Who may hold an account at all is a separate switch: `ALLOWED_LOGIN_EMAILS` (a closed list; admins are always on it) or `ALLOW_PUBLIC_SIGNUP=true` (anyone). A production deployment refuses to start with neither. See [Admin and regular accounts](#-admin-and-regular-accounts) for what each tier can do.
 7. **Rate limiting**: sign-in, registration, receipt scanning, item identification and the education-expense export are counted in Postgres, so one window is shared by every instance. In-memory counters sit in front of them as a free first line, but they cannot be the only line on a serverless host, where each instance keeps its own copy and a cold start forgets it.
 8. **Account deletion**: any account can delete itself from **Settings**, with a password confirmation. That removes its receipts and photos too, which the database would otherwise keep (a receipt's owner link is `SetNull`, so deleting the user alone would orphan them).
-9. **Row-level security**: every table has RLS enabled with no policies (migration `20260917120000`). The app connects as the table owner, which bypasses RLS, so nothing changes for it; on Supabase it means the project's REST API and anon key can read nothing, even before you close the API off in the dashboard.
+9. **Content Security Policy**: every page is served with a policy that allows scripts and styles from this site only, plus Google Fonts and Plaid Link (`server/security-headers.mjs`; `vercel.json` repeats it for the CDN, and a test keeps the two identical). The pages contain no inline script or style.
+10. **Row-level security**: every table has RLS enabled with no policies (migration `20260917120000`). The app connects as the table owner, which bypasses RLS, so nothing changes for it; on Supabase it means the project's REST API and anon key can read nothing, even before you close the API off in the dashboard.
 
 ---
 
@@ -219,6 +220,8 @@ Claude reads the photo itself; the photo is never sent to Receipt Ring.
   tied to your session and the exact request.
 - **Edits cannot overwrite each other.** `update_receipt` carries the version Claude read; if the
   receipt changed since (in the app, through a share link, or another chat), nothing is written.
+  The app and share links do the same in the other direction: `PUT /api/receipts/:id` takes the
+  receipt's `updatedAt` as `expectedUpdatedAt` and answers 409 when it is stale.
   Everything is scoped to your account in the query itself, so another account's receipt reads as "not
   found".
 - **Revoking**: from Settings, one token or app at a time. Changing your password revokes all of them,
@@ -289,8 +292,8 @@ shows the names without paying for them again.
 
 1. Clone this repository:
    ```bash
-   git clone https://github.com/Rahil-Shah/Receipt-Itemizer.git
-   cd Receipt-Itemizer
+   git clone https://github.com/Rahil-Shah/Recepit-Itemizer.git
+   cd Recepit-Itemizer
    ```
 
 2. Install the dependencies:
@@ -417,6 +420,10 @@ What the serverless shape changes:
 - **PDF fonts.** The PDF export reads its typefaces from `server/fonts` at runtime, so
   `vercel.json` names that directory in `includeFiles` to ship it with the function. If the
   fonts are ever missing, the PDF falls back to the standard PDF fonts rather than failing.
+- **Months follow the browser.** The food summary and the education-expense export take the
+  browser's time zone (`?tz=America/Chicago`) and draw the month or year where the user's calendar
+  does. The function's own clock is UTC, which used to file a receipt saved on the evening of the
+  31st under the next month. A client that sends no `tz` gets the server's clock, as before.
 - **Health check.** `GET /api/health` answers `{ "ok": true }` when the function can reach the
   database, for uptime monitors.
 
@@ -476,8 +483,9 @@ things decide whether it is lossless:
 | `npm run db:up` / `npm run db:down` | Start / stop the local Postgres container |
 | `npm run db:migrate` | Create & apply a migration (development) |
 | `npm run db:deploy` | Apply existing migrations (production) |
-| `npm run build` | Generate the Prisma client and compile the TypeScript frontend to `public/app.js` and the share link's page to `public/shared.js` |
+| `npm run build` | Generate the Prisma client, compile the TypeScript frontend to `public/app.js` and the share link's page to `public/shared.js`, and minify both |
 | `npm run check` | Typecheck the frontend without emitting |
+| `npm run check:migrations` | Fail if `prisma/schema.prisma` and `prisma/migrations` describe different databases (runs on an in-process Postgres; nothing to start) |
 | `npm test` | Build the test bundles and run every test (unit, API routes, and UI) |
 | `npm run coverage` | The same, with coverage of `src/` and `server/`; fails under 80% of lines |
 | `npm run dev` | Run the server with `--watch` for reloads |

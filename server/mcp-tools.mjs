@@ -28,16 +28,18 @@ import { calculateSplit, personBreakdown, describeSplit } from "./split.mjs";
 import { maxReceiptsPerUser } from "./access.mjs";
 import { normalizeStoredItemCode } from "./identification.mjs";
 import { SCOPE_READ, SCOPE_WRITE } from "./api-tokens.mjs";
+// The same ceilings as a receipt saved through the REST API.
+import {
+  MAX_AMOUNT,
+  MAX_ASSIGNMENTS,
+  MAX_LINES,
+  MAX_PEOPLE_PER_ACCOUNT,
+  MAX_TEXT_LENGTH as MAX_TEXT
+} from "./validation.mjs";
 
 /** A problem with the call that the assistant can fix, shown to it as-is. */
 export class ToolError extends Error {}
 
-// Same ceilings as a receipt saved through the REST API (server/app.mjs).
-const MAX_LINES = 500;
-const MAX_ASSIGNMENTS = 5000;
-const MAX_TEXT = 200;
-const MAX_AMOUNT = 1e8;
-const MAX_PEOPLE_PER_ACCOUNT = 10;
 const MAX_PEOPLE_PER_ITEM = 20;
 const MAX_LIST = 50;
 const MAX_SEARCH = 100;

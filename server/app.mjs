@@ -26,6 +26,7 @@ import { registerAdminBackup, BACKUP_RATE_LIMIT } from "./admin-backup.mjs";
 import { registerAdminMetrics, ADMIN_RATE_LIMIT } from "./admin-metrics.mjs";
 import { registerReceiptShare, SHARE_RATE_LIMIT, SHARED_EDIT_RATE_LIMIT } from "./receipt-share.mjs";
 import { isVercel } from "./deployment.mjs";
+import { securityHeaders } from "./security-headers.mjs";
 import { registerApiTokens, TOKEN_RATE_LIMIT } from "./api-tokens.mjs";
 import { registerMcp, MCP_RATE_LIMIT, MCP_ADDRESS_RATE_LIMIT } from "./mcp.mjs";
 import {
@@ -69,18 +70,9 @@ export function createApp({ prisma, plaid }) {
   // Don't advertise the framework.
   app.disable("x-powered-by");
 
-  // Baseline security headers (conservative — no CSP, to avoid breaking the
-  // Plaid Link script and Google Fonts the frontend loads).
-  app.use((req, res, next) => {
-    res.setHeader("X-Content-Type-Options", "nosniff");
-    res.setHeader("X-Frame-Options", "DENY");
-    res.setHeader("Referrer-Policy", "no-referrer");
-    res.setHeader("Cross-Origin-Opener-Policy", "same-origin");
-    // Only meaningful (and only honoured by browsers) over TLS. Vercel sets its
-    // own; this covers a self-hosted server behind a TLS-terminating proxy.
-    if (req.secure) res.setHeader("Strict-Transport-Security", "max-age=31536000");
-    next();
-  });
+  // Baseline security headers, and a Content Security Policy on the pages
+  // (see server/security-headers.mjs).
+  app.use(securityHeaders());
 
   // Broad limit across the whole API, plus a much stricter limit on the auth
   // endpoints to slow credential stuffing and mass account creation.

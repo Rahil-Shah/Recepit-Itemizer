@@ -1811,7 +1811,7 @@ namespace ReceiptRing.App {
     private async connectBank(): Promise<void> {
       try {
         this.setBankStatus("Opening Plaid…");
-        if (typeof Plaid === "undefined") {
+        if (!(await Services.loadPlaidLink())) {
           this.setBankStatus("Plaid Link failed to load. Check your connection.");
           return;
         }
