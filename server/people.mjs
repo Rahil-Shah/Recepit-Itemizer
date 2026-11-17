@@ -1,3 +1,5 @@
+import { MAX_PEOPLE_PER_ACCOUNT, MAX_TEXT_LENGTH } from "./validation.mjs";
+
 // The people an account splits receipts with.
 //
 // Shared by the people routes (server/app.mjs) and the MCP tools
@@ -43,5 +45,122 @@ export async function ensureSelfPerson(prisma, userId) {
   // Every candidate was taken by someone else; fall back to a unique suffix.
   return prisma.accountPerson.create({
     data: { userId, name: `Me ${Date.now().toString(36)}`, isSelf: true }
+  });
+}
+
+export function registerPeople(app, { requireAuth, prisma }) {
+  const serializeAccountPerson = (person) => ({
+    id: person.id,
+    name: person.name,
+    isSelf: person.isSelf ?? false
+  });
+
+  // GET /api/people - list all account people for the user
+  app.get("/api/people", requireAuth, async (req, res) => {
+    try {
+      await ensureSelfPerson(prisma, req.userId);
+      const people = await prisma.accountPerson.findMany({
+        where: { userId: req.userId },
+        orderBy: [{ isSelf: "desc" }, { name: "asc" }]
+      });
+      res.json(people.map(serializeAccountPerson));
+    } catch (error) {
+      console.error("Failed to list people:", error);
+      res.status(500).json({ error: "Failed to load people." });
+    }
+  });
+
+  // POST /api/people - add a new person for the user (max 10)
+  app.post("/api/people", requireAuth, async (req, res) => {
+    const body = req.body ?? {};
+    const name = (body.name ?? "").trim();
+
+    if (!name || name.length === 0 || name.length > MAX_TEXT_LENGTH) {
+      return res.status(400).json({ error: "Name must be 1-200 characters." });
+    }
+
+    try {
+      // Check current count
+      const count = await prisma.accountPerson.count({
+        where: { userId: req.userId }
+      });
+      if (count >= 10) {
+        return res.status(400).json({ error: "You can only add up to 10 people." });
+      }
+
+      // Create or update (upsert) based on unique constraint
+      const person = await prisma.accountPerson.upsert({
+        where: { userId_name: { userId: req.userId, name } },
+        update: {},
+        create: { userId: req.userId, name }
+      });
+
+      res.status(201).json(serializeAccountPerson(person));
+    } catch (error) {
+      console.error("Failed to add person:", error);
+      res.status(500).json({ error: "Failed to add person." });
+    }
+  });
+
+  // DELETE /api/people/:id - delete a person
+  app.delete("/api/people/:id", requireAuth, async (req, res) => {
+    try {
+      // Verify the person belongs to the user before deleting
+      const person = await prisma.accountPerson.findUnique({
+        where: { id: req.params.id }
+      });
+
+      if (!person) {
+        return res.status(404).json({ error: "Person not found." });
+      }
+
+      if (person.userId !== req.userId) {
+        return res.status(403).json({ error: "Unauthorized." });
+      }
+
+      // Removing yourself would leave past splits with a share belonging to
+      // nobody, and there would be no way to get the row back.
+      if (person.isSelf) {
+        return res.status(400).json({ error: "You can't remove yourself from the people list." });
+      }
+
+      // Delete the person (cascades to Person records and their assignments)
+      await prisma.accountPerson.delete({
+        where: { id: req.params.id }
+      });
+
+      res.status(204).end();
+    } catch (error) {
+      console.error("Failed to delete person:", error);
+      res.status(500).json({ error: "Failed to delete person." });
+    }
+  });
+
+  // GET /api/people/search?q=... - search for people
+  app.get("/api/people/search", requireAuth, async (req, res) => {
+    const query = (req.query.q ?? "").trim();
+
+    if (!query || query.length === 0) {
+      return res.json([]);
+    }
+
+    try {
+      const people = await prisma.accountPerson.findMany({
+        where: {
+          userId: req.userId,
+          name: {
+            contains: query,
+            mode: "insensitive"
+          }
+        },
+        orderBy: { name: "asc" },
+        take: 10
+      });
+
+      res.json(people.map((person) => ({ id: person.id, name: person.name })));
+    } catch (error) {
+      console.error("Failed to search people:", error);
+      res.status(500).json({ error: "Failed to search people." });
+    }
   });
 }

@@ -8,7 +8,7 @@
     "vercel-build": "prisma generate && prisma migrate deploy && tsc -p tsconfig.json && tsc -p tsconfig.shared.json",
     "check": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.shared.json",
     "build:tests": "tsc -p tests/tsconfig.json && tsc -p tests/tsconfig.app.json && tsc -p tests/tsconfig.shared.json && node tests/helpers/wrap-bundle.mjs",
-    "test": "npm run build:tests && node --test tests/*.test.mjs",
+    "test": "prisma generate && npm run build:tests && node --test tests/*.test.mjs",
     "prisma:generate": "prisma generate",
     "db:up": "docker compose up -d",
     "db:down": "docker compose down",
@@ -30,14 +30,17 @@
     "typescript": "^5.8.3"
   },
   "dependencies": {
-    "@prisma/adapter-pg": "^7.8.0",
-    "@prisma/client": "^7.8.0",
+    "@prisma/adapter-pg": "^7.10.1",
+    "@prisma/client": "^7.10.1",
     "cookie-parser": "^1.4.7",
     "dotenv": "^17.4.2",
     "exceljs": "^4.4.0",
     "express": "^5.2.1",
     "pdfkit": "^0.20.2",
     "pg": "^8.21.0",
-    "prisma": "^7.8.0"
+    "prisma": "^7.10.1"
+  },
+  "overrides": {
+    "uuid": "^11.1.1"
   }
 }

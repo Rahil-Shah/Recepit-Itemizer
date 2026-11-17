@@ -9,7 +9,6 @@
 // and hands over loaders for the photos, so this module can be unit tested
 // with plain objects and a couple of tiny images.
 
-import ExcelJS from "exceljs";
 import { parseMonthParam, parseYearParam } from "./month.mjs";
 
 export const MONTH_NAMES = [
@@ -389,6 +388,9 @@ export async function buildEducationWorkbook({
   maxPhotoBytes = 25 * 1024 * 1024,
   generatedAt = new Date()
 }) {
+  // Loaded here rather than at the top: exceljs is large, and this module is
+  // imported at startup for its limits and parsers.
+  const { default: ExcelJS } = await import("exceljs");
   const workbook = new ExcelJS.Workbook();
   workbook.creator = "Receipt Ring";
   workbook.created = generatedAt;
