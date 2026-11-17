@@ -70,33 +70,35 @@ export function registerPeople(app, { requireAuth, prisma }) {
     }
   });
 
-  // POST /api/people - add a new person for the user (max 10)
+  // POST /api/people - add a person to split with. Adding a name that is
+  // already there hands back the existing person (200) rather than a second
+  // row, and does not count against the limit.
   app.post("/api/people", requireAuth, async (req, res) => {
-    const body = req.body ?? {};
-    const name = (body.name ?? "").trim();
+    const name = typeof req.body?.name === "string" ? req.body.name.trim() : "";
 
-    if (!name || name.length === 0 || name.length > MAX_TEXT_LENGTH) {
+    if (!name || name.length > MAX_TEXT_LENGTH) {
       return res.status(400).json({ error: "Name must be 1-200 characters." });
     }
 
+    const key = { userId_name: { userId: req.userId, name } };
     try {
-      // Check current count
-      const count = await prisma.accountPerson.count({
-        where: { userId: req.userId }
-      });
-      if (count >= 10) {
-        return res.status(400).json({ error: "You can only add up to 10 people." });
+      const existing = await prisma.accountPerson.findUnique({ where: key });
+      if (existing) return res.json(serializeAccountPerson(existing));
+
+      const count = await prisma.accountPerson.count({ where: { userId: req.userId } });
+      if (count >= MAX_PEOPLE_PER_ACCOUNT) {
+        return res.status(400).json({ error: `You can only add up to ${MAX_PEOPLE_PER_ACCOUNT} people.` });
       }
 
-      // Create or update (upsert) based on unique constraint
-      const person = await prisma.accountPerson.upsert({
-        where: { userId_name: { userId: req.userId, name } },
-        update: {},
-        create: { userId: req.userId, name }
-      });
-
+      const person = await prisma.accountPerson.create({ data: { userId: req.userId, name } });
       res.status(201).json(serializeAccountPerson(person));
     } catch (error) {
+      // Two requests adding the same name at once: the second finds the row
+      // the first just wrote.
+      if (error?.code === "P2002") {
+        const existing = await prisma.accountPerson.findUnique({ where: key }).catch(() => null);
+        if (existing) return res.json(serializeAccountPerson(existing));
+      }
       console.error("Failed to add person:", error);
       res.status(500).json({ error: "Failed to add person." });
     }
@@ -138,7 +140,7 @@ export function registerPeople(app, { requireAuth, prisma }) {
 
   // GET /api/people/search?q=... - search for people
   app.get("/api/people/search", requireAuth, async (req, res) => {
-    const query = (req.query.q ?? "").trim();
+    const query = typeof req.query.q === "string" ? req.query.q.trim() : "";
 
     if (!query || query.length === 0) {
       return res.json([]);

@@ -27,6 +27,10 @@ export function registerReceipts(app, { requireAuth, requireAdmin, prisma }) {
       tax: toNumber(receipt.tax),
       total: toNumber(receipt.total),
       createdAt: receipt.createdAt,
+      // Sent back as expectedUpdatedAt with an edit, so a save based on a copy
+      // that has since changed (a share link, an assistant, another tab) is
+      // refused instead of overwriting it.
+      updatedAt: receipt.updatedAt,
       // The photo itself is fetched separately (GET /api/receipts/:id/image) so
       // the history list stays small; this only says whether there is one.
       hasImage: Boolean(receipt.imageMimeType),
@@ -116,6 +120,11 @@ export function registerReceipts(app, { requireAuth, requireAdmin, prisma }) {
     if (body.category !== undefined && body.category !== null && !isShortString(body.category)) {
       return "category must be a short string.";
     }
+    if (body.expectedUpdatedAt !== undefined && body.expectedUpdatedAt !== null) {
+      if (typeof body.expectedUpdatedAt !== "string" || Number.isNaN(Date.parse(body.expectedUpdatedAt))) {
+        return "expectedUpdatedAt must be the updatedAt of the receipt being edited.";
+      }
+    }
     for (const field of ["subtotal", "tax", "total"]) {
       const value = body[field];
       if (value !== null && value !== undefined && !isStorableAmount(value)) {
@@ -170,47 +179,47 @@ export function registerReceipts(app, { requireAuth, requireAdmin, prisma }) {
   // update, so an edited receipt is checked and stored exactly like a new one.
   // Throws BadRequestError to roll the surrounding transaction back.
   async function writeReceiptContents(tx, receiptId, userId, body) {
-    // Map clientId to accountPersonId; person.clientId now refers to accountPersonId
+    // A person's clientId is the id of one of the caller's account people.
+    const people = body.people ?? [];
+    const accountPersonIds = people.map((person) => person.clientId);
+    if (new Set(accountPersonIds).size !== accountPersonIds.length) {
+      throw new BadRequestError("A person cannot appear twice in the same receipt.");
+    }
     const personByClient = new Map();
-    const seenAccountPersonIds = new Set();
-    for (const person of body.people ?? []) {
-      // Prevent duplicate people in a single receipt
-      if (seenAccountPersonIds.has(person.clientId)) {
-        throw new BadRequestError("A person cannot appear twice in the same receipt.");
-      }
-      seenAccountPersonIds.add(person.clientId);
-
-      // Verify the accountPerson exists and belongs to this user
-      const accountPerson = await tx.accountPerson.findUnique({
-        where: { id: person.clientId }
-      });
-      if (!accountPerson || accountPerson.userId !== userId) {
+    if (people.length > 0) {
+      if (accountPersonIds.some((id) => typeof id !== "string")) {
         throw new BadRequestError("Invalid person reference.");
       }
-      // Create a Person record that references the AccountPerson
-      const created = await tx.person.create({
-        data: { receiptId, accountPersonId: person.clientId }
+      // One query checks every reference belongs to this account, and one
+      // insert writes them, however many people the receipt has.
+      const owned = await tx.accountPerson.count({ where: { id: { in: accountPersonIds }, userId } });
+      if (owned !== accountPersonIds.length) {
+        throw new BadRequestError("Invalid person reference.");
+      }
+      const created = await tx.person.createManyAndReturn({
+        data: accountPersonIds.map((accountPersonId) => ({ receiptId, accountPersonId })),
+        select: { id: true, accountPersonId: true }
       });
-      personByClient.set(person.clientId, created.id);
+      for (const row of created) personByClient.set(row.accountPersonId, row.id);
     }
 
+    // sortOrder is unique within this write, so it maps each inserted row
+    // back to the line the client sent.
+    const createdLines = await tx.receiptLine.createManyAndReturn({
+      data: body.lines.map((line, sortOrder) => ({
+        receiptId,
+        label: line.label,
+        amount: line.amount ?? 0,
+        ignored: Boolean(line.ignored),
+        isFood: Boolean(line.isFood),
+        itemCode: normalizeStoredItemCode(line.itemCode),
+        sortOrder,
+        ...identificationFields(line.identification)
+      })),
+      select: { id: true, sortOrder: true }
+    });
     const lineByClient = new Map();
-    let sortOrder = 0;
-    for (const line of body.lines) {
-      const created = await tx.receiptLine.create({
-        data: {
-          receiptId,
-          label: line.label,
-          amount: line.amount ?? 0,
-          ignored: Boolean(line.ignored),
-          isFood: Boolean(line.isFood),
-          itemCode: normalizeStoredItemCode(line.itemCode),
-          sortOrder: sortOrder++,
-          ...identificationFields(line.identification)
-        }
-      });
-      lineByClient.set(line.clientId, created.id);
-    }
+    for (const row of createdLines) lineByClient.set(body.lines[row.sortOrder].clientId, row.id);
 
     const assignmentData = (body.assignments ?? []).map((assignment) => ({
       lineId: lineByClient.get(assignment.lineClientId),
@@ -324,8 +333,13 @@ export function registerReceipts(app, { requireAuth, requireAdmin, prisma }) {
         if (!existing) return null;
         const category = body.category ?? "Other";
 
-        await tx.receipt.update({
-          where: { id: existing.id },
+        // Claimed at the version the caller edited, in the same statement that
+        // writes: two saves racing cannot both match, and the loser is told.
+        const claimed = await tx.receipt.updateMany({
+          where: {
+            id: existing.id,
+            ...(body.expectedUpdatedAt ? { updatedAt: new Date(body.expectedUpdatedAt) } : {})
+          },
           data: {
             storeName: body.storeName ?? null,
             category,
@@ -336,10 +350,11 @@ export function registerReceipts(app, { requireAuth, requireAdmin, prisma }) {
             tax: body.tax ?? null,
             total: body.total ?? null,
             ...(image ? { imageData: image.data, imageMimeType: image.mimeType } : {})
-          },
-          // Otherwise the update hands back the base64 photo it just left alone.
-          select: { id: true }
+          }
         });
+        if (claimed.count === 0) {
+          throw new BadRequestError("This receipt changed since you opened it. Reload it and make your changes again.", 409);
+        }
         await tx.person.deleteMany({ where: { receiptId: existing.id } });
         await tx.receiptLine.deleteMany({ where: { receiptId: existing.id } });
         await writeReceiptContents(tx, existing.id, req.userId, body);
@@ -357,7 +372,7 @@ export function registerReceipts(app, { requireAuth, requireAdmin, prisma }) {
       res.json(serializeReceipt(result));
     } catch (error) {
       if (error instanceof BadRequestError) {
-        return res.status(400).json({ error: error.message });
+        return res.status(error.status).json({ error: error.message });
       }
       console.error("Failed to update receipt:", error);
       res.status(500).json({ error: "Failed to update receipt." });
@@ -445,30 +460,19 @@ export function registerReceipts(app, { requireAuth, requireAdmin, prisma }) {
     }
 
     try {
-      // Verify receipt belongs to user
-      const receipt = await prisma.receipt.findFirst({
-        where: { id: req.params.receiptId, userId: req.userId },
-        select: { id: true }
+      // Ownership and the write are one statement: the line must be on this
+      // receipt, and the receipt must be the caller's.
+      const { count } = await prisma.receiptLine.updateMany({
+        where: { id: req.params.lineId, receipt: { id: req.params.receiptId, userId: req.userId } },
+        data: { isFood: body.isFood }
       });
-
-      if (!receipt) {
-        return res.status(404).json({ error: "Receipt not found." });
+      if (count === 0) {
+        const owned = await prisma.receipt.count({ where: { id: req.params.receiptId, userId: req.userId } });
+        return res.status(404).json({ error: owned ? "Receipt line not found." : "Receipt not found." });
       }
 
-      // Verify line belongs to this receipt
-      const line = await prisma.receiptLine.findFirst({
-        where: { id: req.params.lineId, receiptId: req.params.receiptId },
-        include: { assignments: { include: { person: { include: { accountPerson: true } } } } }
-      });
-
-      if (!line) {
-        return res.status(404).json({ error: "Receipt line not found." });
-      }
-
-      // Update the line
-      const updated = await prisma.receiptLine.update({
+      const updated = await prisma.receiptLine.findUnique({
         where: { id: req.params.lineId },
-        data: { isFood: body.isFood },
         include: { assignments: { include: { person: { include: { accountPerson: true } } } } }
       });
 

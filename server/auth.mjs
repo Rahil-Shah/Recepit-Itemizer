@@ -105,7 +105,9 @@ export function createAuth(prisma, limitStore = null) {
   }
 
   async function startSession(req, res, userId) {
-    await purgeExpiredSessions();
+    // Roughly one sign-in in ten pays for the purge, which is plenty to keep
+    // the table small and keeps a delete off the path of the other nine.
+    if (Math.random() < 0.1) await purgeExpiredSessions();
     const token = generateSessionToken();
     const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
     await prisma.session.create({
@@ -217,6 +219,11 @@ export function createAuth(prisma, limitStore = null) {
         const session = await startSession(req, res, user.id);
         res.status(201).json({ ...publicUser(user), ...session });
       } catch (error) {
+        // Two sign-ups for one address at the same instant: the second loses
+        // to the unique index rather than to the check above.
+        if (error?.code === "P2002") {
+          return res.status(409).json({ error: "An account with that email already exists." });
+        }
         console.error("Registration failed:", error);
         res.status(500).json({ error: "Could not create account." });
       }

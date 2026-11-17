@@ -209,31 +209,32 @@ export function registerBudgetCategorize(app, requireAuth, prisma, limiters = []
         [...realIds.keys()]
       );
 
+      // One statement per category and kind (at most 28), not one per row.
+      // Raw SQL on purpose: this is the model's guess, not an edit to the
+      // receipt, so it must not move updatedAt, which is the version the app,
+      // share links and assistants check before saving their own edits. Every
+      // id here came from the account-scoped queries above.
       const result = { receipts: {}, transactions: {} };
-      const writes = [];
+      const groups = { receipt: new Map(), transaction: new Map() };
       for (const [shortId, category] of answers) {
         const target = realIds.get(shortId);
-        if (target.kind === "receipt") {
-          result.receipts[target.id] = category;
-          writes.push(
-            prisma.receipt.updateMany({
-              where: { id: target.id, userId: req.userId },
-              data: { budgetCategory: category }
-            })
-          );
-        } else {
-          result.transactions[target.id] = category;
-          writes.push(
-            prisma.bankTransaction.updateMany({
-              where: { id: target.id, account: { connection: { userId: req.userId } } },
-              data: { budgetCategory: category }
-            })
-          );
-        }
+        (target.kind === "receipt" ? result.receipts : result.transactions)[target.id] = category;
+        const ids = groups[target.kind].get(category) ?? [];
+        ids.push(target.id);
+        groups[target.kind].set(category, ids);
       }
-      await prisma.$transaction(writes);
+      const writes = [];
+      for (const [category, ids] of groups.receipt) {
+        writes.push(prisma.$executeRaw`UPDATE receipts SET "budgetCategory" = ${category} WHERE id = ANY(${ids}::text[])`);
+      }
+      for (const [category, ids] of groups.transaction) {
+        writes.push(
+          prisma.$executeRaw`UPDATE bank_transactions SET "budgetCategory" = ${category} WHERE id = ANY(${ids}::text[])`
+        );
+      }
+      if (writes.length > 0) await prisma.$transaction(writes);
 
-      res.json({ updated: writes.length, ...result });
+      res.json({ updated: answers.size, ...result });
     } catch (error) {
       console.error("Budget categorization failed:", error);
       if (error?.name === "TimeoutError" || error?.name === "AbortError") {

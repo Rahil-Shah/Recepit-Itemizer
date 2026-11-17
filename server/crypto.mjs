@@ -4,8 +4,8 @@
 // - Secrets at rest (Plaid access tokens): AES-256-GCM with a key from env.
 // - Session tokens: opaque random tokens; only their SHA-256 hash is stored.
 //
-// These modules live under /server and must never be served to the browser
-// (see the BLOCKED guard in server.mjs).
+// These modules live under /server, outside public/, which is the only
+// directory ever served to the browser.
 
 import crypto from "node:crypto";
 import { promisify } from "node:util";

@@ -59,8 +59,18 @@ function normalize(email) {
   return String(email ?? "").trim().toLowerCase();
 }
 
+// Every authenticated request asks who is an admin and who is allowed in, so
+// each list is parsed once per distinct value of its variable, not per call.
+const parsedLists = new Map();
 function parseList(value) {
-  return new Set(String(value ?? "").split(LIST_SEPARATOR).map(normalize).filter(Boolean));
+  const raw = String(value ?? "");
+  let list = parsedLists.get(raw);
+  if (!list) {
+    if (parsedLists.size > 50) parsedLists.clear();
+    list = Object.freeze([...new Set(raw.split(LIST_SEPARATOR).map(normalize).filter(Boolean))]);
+    parsedLists.set(raw, list);
+  }
+  return new Set(list);
 }
 
 /** Admin addresses, lowercased. */

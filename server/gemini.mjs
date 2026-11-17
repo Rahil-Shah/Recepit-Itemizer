@@ -444,7 +444,8 @@ export function registerGemini(app, requireAuth, prisma) {
       if (error?.name === "TimeoutError" || error?.name === "AbortError") {
         return res.status(504).json({ error: "The receipt parser took too long. Try again." });
       }
-      res.status(502).json({ error: `Could not reach the receipt parser: ${error?.message}` });
+      // The detail is in the log; the caller gets a plain answer, not internal error text.
+      res.status(502).json({ error: "Could not read the receipt. Try again." });
     }
   });
 }

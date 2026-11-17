@@ -48,16 +48,19 @@ export function registerRent(app, { requireAuth, prisma }) {
     const { month, year, amount, propertyName, date, photoDataUrl, bankTransactionId } = body;
 
     // Validate required fields
-    if (typeof month !== "number" || month < 1 || month > 12) {
+    if (!Number.isInteger(month) || month < 1 || month > 12) {
       return res.status(400).json({ error: "month must be a number between 1 and 12." });
     }
-    if (typeof year !== "number" || year < 2000 || year > 2100) {
+    if (!Number.isInteger(year) || year < 2000 || year > 2100) {
       return res.status(400).json({ error: "year must be a valid year." });
     }
     if (!isStorableAmount(amount)) {
       return res.status(400).json({ error: "amount must be a number within range." });
     }
-    if (date !== undefined && date !== null && typeof date !== "string") {
+    // An unparseable date used to reach the database as an Invalid Date and
+    // come back as a 500.
+    const entryDate = date === undefined || date === null ? new Date(year, month - 1, 1) : typeof date === "string" ? new Date(date) : null;
+    if (!entryDate || Number.isNaN(entryDate.getTime())) {
       return res.status(400).json({ error: "date must be a valid ISO string." });
     }
     if (propertyName !== undefined && propertyName !== null && !isShortString(propertyName)) {
@@ -108,8 +111,6 @@ export function registerRent(app, { requireAuth, prisma }) {
       if (existing) {
         return res.status(400).json({ error: "A rent entry already exists for this month." });
       }
-
-      const entryDate = date ? new Date(date) : new Date(year, month - 1, 1);
 
       const created = await prisma.rentEntry.create({
         data: {
@@ -201,8 +202,14 @@ export function registerRent(app, { requireAuth, prisma }) {
         updateData.date = new Date(body.date);
         updateData.year = parseInt(match[1], 10);
         updateData.month = parseInt(match[2], 10);
+        if (Number.isNaN(updateData.date.getTime())) {
+          return res.status(400).json({ error: "date must be a valid ISO string." });
+        }
         if (updateData.month < 1 || updateData.month > 12) {
           return res.status(400).json({ error: "date must contain a valid month." });
+        }
+        if (updateData.year < 2000 || updateData.year > 2100) {
+          return res.status(400).json({ error: "date must contain a valid year." });
         }
       }
 

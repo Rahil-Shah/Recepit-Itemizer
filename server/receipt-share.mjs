@@ -45,7 +45,8 @@ const sharedReceiptSelect = {
   createdAt: true,
   updatedAt: true,
   people: {
-    orderBy: { createdAt: "asc" },
+    // People written in one statement share a createdAt; ids keep their order.
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
     select: { id: true, accountPerson: { select: { name: true } } }
   },
   lines: {
@@ -157,18 +158,24 @@ function validateEdit(body, rules) {
 // its food flag and identification, and the hidden ignored lines stay as they
 // were. Renaming a line drops what it was identified as, which no longer fits.
 async function writeEdit(tx, receiptId, body) {
+  // Claim the receipt at the version the visitor opened, in one statement.
+  // Reading updatedAt and comparing it let two edits made at the same moment
+  // both pass, and the second silently overwrote the first.
+  const openedAt = new Date(body.updatedAt);
+  const claimed = Number.isNaN(openedAt.getTime())
+    ? { count: 0 }
+    : await tx.receipt.updateMany({ where: { id: receiptId, updatedAt: openedAt }, data: { storeName: body.storeName } });
+  if (claimed.count === 0) {
+    throw new ShareEditError(409, "This receipt changed since you opened it. Reload to see the latest.");
+  }
+
   const receipt = await tx.receipt.findUnique({
     where: { id: receiptId },
     select: {
-      updatedAt: true,
       people: { select: { id: true } },
       lines: { where: { ignored: false }, select: { id: true, label: true, resolvedName: true } }
     }
   });
-  if (receipt.updatedAt.toISOString() !== body.updatedAt) {
-    throw new ShareEditError(409, "This receipt changed since you opened it. Reload to see the latest.");
-  }
-
   const subtotalCents = body.lines.reduce((sum, line) => sum + toCents(line.amount), 0);
   const subtotal = subtotalCents / 100;
   const total = (subtotalCents + toCents(body.tax ?? 0)) / 100;

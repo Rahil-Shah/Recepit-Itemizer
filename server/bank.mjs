@@ -184,6 +184,12 @@ export function createBank(prisma, plaid = plaidClient) {
       cursor = page?.next_cursor ?? cursor;
       hasMore = Boolean(page?.has_more);
 
+      // A page is up to 500 transactions. Looking each one up and writing it
+      // on its own was three round trips per row, which a first sync of a few
+      // thousand could not finish inside a serverless request. Instead: two
+      // lookups for the whole page, one insert for everything new, and an
+      // update only for rows that already exist.
+      const incoming = new Map();
       for (const txn of [...(page?.added ?? []), ...(page?.modified ?? [])]) {
         if (!txn?.transaction_id) continue;
         const accountId = await resolveAccountRow(txn.account_id);
@@ -191,55 +197,57 @@ export function createBank(prisma, plaid = plaidClient) {
           skipped += 1;
           continue;
         }
+        // A later entry for the same id (added, then modified) wins.
+        incoming.set(txn.transaction_id, {
+          pendingId: txn.pending_transaction_id ?? null,
+          data: {
+            accountId,
+            date: new Date(txn.date),
+            description: txn.name ?? null,
+            // Plaid reports outflows as positive; the rest of the app expects
+            // outflows to be negative (spending), so normalize the sign here.
+            amount: typeof txn.amount === "number" ? -txn.amount : 0,
+            category: txn.personal_finance_category?.primary ?? txn.category?.[0] ?? null
+          }
+        });
+      }
 
+      const pendingIds = [...incoming.values()].map((entry) => entry.pendingId).filter(Boolean);
+      const known = incoming.size
+        ? await prisma.bankTransaction.findMany({
+            where: { plaidTxnId: { in: [...incoming.keys(), ...pendingIds] } },
+            select: { id: true, plaidTxnId: true, account: { select: { connection: { select: { userId: true } } } } }
+          })
+        : [];
+      const knownByPlaidId = new Map(known.map((row) => [row.plaidTxnId, row]));
+      const isOwn = (row) => row.account?.connection?.userId === userId;
+
+      const fresh = [];
+      for (const [plaidTxnId, { pendingId, data }] of incoming) {
+        const existing = knownByPlaidId.get(plaidTxnId);
         // plaidTxnId is globally unique; the same cross-user guard as for
         // accounts prevents reassigning a transaction owned by someone else.
-        const existing = await prisma.bankTransaction.findUnique({
-          where: { plaidTxnId: txn.transaction_id },
-          include: { account: { include: { connection: { select: { userId: true } } } } }
-        });
-        if (existing && existing.account?.connection?.userId !== userId) {
-          continue;
-        }
+        if (existing && !isOwn(existing)) continue;
 
         // A posted transaction that replaces a pending one takes over the
         // pending row rather than starting a new one. Everything the user did
         // to it while it was pending -- a linked receipt, the food flag, a
         // budget category, a rent entry -- hangs off that row's id, and used
         // to vanish when the pending row was deleted a day or two later.
-        const pending =
-          !existing && txn.pending_transaction_id
-            ? await prisma.bankTransaction.findFirst({
-                where: {
-                  plaidTxnId: txn.pending_transaction_id,
-                  account: { connection: { userId } }
-                },
-                select: { id: true }
-              })
-            : null;
-
-        const data = {
-          accountId,
-          date: new Date(txn.date),
-          description: txn.name ?? null,
-          // Plaid reports outflows as positive; the rest of the app expects
-          // outflows to be negative (spending), so normalize the sign here.
-          amount: typeof txn.amount === "number" ? -txn.amount : 0,
-          category: txn.personal_finance_category?.primary ?? txn.category?.[0] ?? null
-        };
-        if (pending) {
-          await prisma.bankTransaction.update({
-            where: { id: pending.id },
-            data: { plaidTxnId: txn.transaction_id, ...data }
-          });
+        const pending = !existing && pendingId ? knownByPlaidId.get(pendingId) : null;
+        if (existing) {
+          await prisma.bankTransaction.update({ where: { id: existing.id }, data });
+        } else if (pending && isOwn(pending)) {
+          await prisma.bankTransaction.update({ where: { id: pending.id }, data: { plaidTxnId, ...data } });
+          // Two posted rows naming one pending id: only the first takes it over.
+          knownByPlaidId.delete(pendingId);
         } else {
-          await prisma.bankTransaction.upsert({
-            where: { plaidTxnId: txn.transaction_id },
-            update: data,
-            create: { plaidTxnId: txn.transaction_id, ...data }
-          });
+          fresh.push({ plaidTxnId, ...data });
         }
         imported += 1;
+      }
+      if (fresh.length > 0) {
+        await prisma.bankTransaction.createMany({ data: fresh, skipDuplicates: true });
       }
 
       for (const removed of page?.removed ?? []) {

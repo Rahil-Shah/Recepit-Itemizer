@@ -29,16 +29,19 @@ export const BACKUP_TABLES = [
   { name: "receipt_lines", model: "receiptLine" },
   { name: "people", model: "person" },
   { name: "line_assignments", model: "lineAssignment" },
-  { name: "rent_entries", model: "rentEntry", heavy: true },
   { name: "bank_connections", model: "bankConnection", secrets: ["encryptedToken", "tokenIv", "tokenAuthTag"] },
   { name: "bank_accounts", model: "bankAccount" },
-  { name: "bank_transactions", model: "bankTransaction" }
+  { name: "bank_transactions", model: "bankTransaction" },
+  // After bank_transactions: a rent entry may refer to one.
+  { name: "rent_entries", model: "rentEntry", heavy: true }
 ];
 
 // Rows fetched per page. Tables that carry base64 photos fetch fewer, and every
 // page is also trimmed to a byte budget below, whatever its table.
 const PAGE_ROWS = 500;
-const HEAVY_PAGE_ROWS = 40;
+// Rows of a heavy table carry a photo of up to ~8 MB each, and a page is read
+// whole before it is trimmed to the byte budget, so this bounds memory.
+const HEAVY_PAGE_ROWS = 8;
 export const PAGE_BYTE_BUDGET = 3 * 1024 * 1024;
 const CURSOR_PATTERN = /^[\w-]{1,64}$/;
 
