@@ -25,6 +25,7 @@ import {
 } from "./access.mjs";
 import { isProduction } from "./deployment.mjs";
 import { revokeAllApiAccess } from "./api-tokens.mjs";
+import { internalCaller } from "./internal-request.mjs";
 
 const SESSION_COOKIE = "rr_session";
 const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 30; // 30 days
@@ -123,6 +124,18 @@ export function createAuth(prisma, limitStore = null) {
   }
 
   const requireAuth = async (req, res, next) => {
+    // The server calling its own routes for an account whose token it already
+    // checked (an MCP tool). Nothing that came over the network can be one.
+    const caller = internalCaller(req);
+    if (caller) {
+      req.userId = caller.userId;
+      req.userEmail = caller.userEmail;
+      req.isAdmin = caller.isAdmin;
+      // No session of its own, so "every other session" means all of them.
+      req.sessionId = "";
+      return next();
+    }
+
     try {
       const token = sessionTokenOf(req);
       if (!token) return res.status(401).json({ error: "Authentication required." });
