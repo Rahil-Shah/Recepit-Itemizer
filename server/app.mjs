@@ -41,6 +41,7 @@ import { registerAdminMetrics, ADMIN_RATE_LIMIT } from "./admin-metrics.mjs";
 import { registerReceiptShare, SHARE_RATE_LIMIT, SHARED_EDIT_RATE_LIMIT } from "./receipt-share.mjs";
 import { isVercel } from "./deployment.mjs";
 import { MAX_IMAGE_CHARS, parseImageDataUrl } from "./photos.mjs";
+import { registerAssistantPermissions } from "./assistant-permissions.mjs";
 import { registerApiTokens, TOKEN_RATE_LIMIT } from "./api-tokens.mjs";
 import { registerMcp, MCP_RATE_LIMIT, MCP_ADDRESS_RATE_LIMIT } from "./mcp.mjs";
 import {
@@ -304,6 +305,8 @@ export function createApp({ prisma, plaid }) {
     // Counted per account: creating a token needs a session anyway.
     createLimiters: [dbRateLimiter(limitStore, { bucket: "api-token", ...TOKEN_RATE_LIMIT, keyOf: (req) => req.userId })]
   });
+  // What those assistants may do on this account, area by area.
+  registerAssistantPermissions(app, requireAuth, prisma);
   // OAuth, so an app such as claude.ai can be connected with a sign-in and an
   // Allow button instead of a pasted token (see server/oauth.mjs). Registration
   // and the token endpoint are counted per address across instances as well.

@@ -22,6 +22,8 @@
 // writes to it, nor creates a token: an assistant that could raise its own
 // access would make the whole page meaningless.
 
+import { internalCaller } from "./internal-request.mjs";
+
 export const LEVELS = ["off", "view", "edit", "full"];
 const LEVEL_LABELS = { off: "Off", view: "View only", edit: "View and change", full: "Full control" };
 
@@ -100,4 +102,69 @@ export function resolvePermissions(stored) {
 /** Whether `permissions` (resolved) reach `level` in an area. */
 export function permits(permissions, area, level) {
   return LEVELS.indexOf(permissions[area]) >= LEVELS.indexOf(level);
+}
+
+const areasFor = (isAdmin) => AREAS.filter((area) => isAdmin || !area.adminOnly);
+
+function serialize(stored, isAdmin) {
+  const permissions = resolvePermissions(stored);
+  return {
+    areas: areasFor(isAdmin).map((area) => ({
+      key: area.key,
+      label: area.label,
+      description: area.description,
+      levels: area.levels.map((level) => ({ key: level, label: LEVEL_LABELS[level] })),
+      level: permissions[area.key]
+    }))
+  };
+}
+
+/** The choices in a request body, or { error }. */
+export function validatePermissions(body, isAdmin) {
+  const wanted = body?.permissions;
+  if (wanted === null || typeof wanted !== "object" || Array.isArray(wanted) || Object.keys(wanted).length === 0) {
+    return { error: "permissions must name at least one area and its level." };
+  }
+  const known = new Map(areasFor(isAdmin).map((area) => [area.key, area]));
+  for (const [key, level] of Object.entries(wanted)) {
+    const area = known.get(key);
+    if (!area) return { error: `There is no area called "${key.slice(0, 40)}".` };
+    if (!area.levels.includes(level)) return { error: `${area.label} can be ${area.levels.join(", ")}.` };
+  }
+  return { permissions: wanted };
+}
+
+export function registerAssistantPermissions(app, requireAuth, prisma) {
+  const load = (userId) => prisma.user.findUnique({ where: { id: userId }, select: { assistantPermissions: true } });
+
+  app.get("/api/assistant-permissions", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const user = await load(req.userId);
+      res.json(serialize(user?.assistantPermissions, req.isAdmin));
+    } catch (error) {
+      console.error("Failed to load assistant permissions:", error);
+      res.status(500).json({ error: "Could not load what assistants may do." });
+    }
+  });
+
+  // Takes only the areas being changed, so two changes made a moment apart
+  // cannot undo each other: they are merged in the database, not here.
+  app.put("/api/assistant-permissions", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (internalCaller(req)) return res.status(403).json({ error: "Only you can change this, in Settings." });
+    const { error, permissions } = validatePermissions(req.body, req.isAdmin);
+    if (error) return res.status(400).json({ error });
+    try {
+      await prisma.$executeRaw`
+        UPDATE users
+        SET "assistantPermissions" = COALESCE("assistantPermissions", '{}'::jsonb) || ${JSON.stringify(permissions)}::jsonb
+        WHERE id = ${req.userId}`;
+      const user = await load(req.userId);
+      res.json(serialize(user?.assistantPermissions, req.isAdmin));
+    } catch (failure) {
+      console.error("Failed to save assistant permissions:", failure);
+      res.status(500).json({ error: "Could not save that." });
+    }
+  });
 }

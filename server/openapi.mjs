@@ -35,6 +35,8 @@ export const ROUTES = [
   ["delete", "/tokens/{id}", "Revoke a personal access token", { auth: "user", tag: "Assistants", status: 204, params: [idParam("id", "Token id")] }],
   ["get", "/connected-apps", "Apps connected through OAuth, such as claude.ai", { auth: "user", tag: "Assistants", response: { type: "array", items: ref("ConnectedApp") } }],
   ["delete", "/connected-apps/{id}", "Disconnect an app and revoke its tokens", { auth: "user", tag: "Assistants", status: 204, params: [idParam("id", "Connected app id")] }],
+  ["get", "/assistant-permissions", "What AI assistants may do on this account, area by area", { auth: "user", tag: "Assistants", response: "AssistantPermissions" }],
+  ["put", "/assistant-permissions", "Change the level of one or more areas; the rest stay as they are", { auth: "user", tag: "Assistants", body: "ChangeAssistantPermissions", response: "AssistantPermissions" }],
   ["post", "/mcp", "Model Context Protocol endpoint: JSON-RPC 2.0 over Streamable HTTP, stateless. Takes a personal access token or an OAuth access token, never a session", { auth: "token", tag: "Assistants", body: "JsonRpcMessage", response: "JsonRpcMessage" }],
   ["get", "/mcp", "Not served (405): this endpoint has no event stream", { auth: "none", tag: "Assistants", status: 405 }],
   ["delete", "/mcp", "Not served (405): this endpoint keeps no sessions", { auth: "none", tag: "Assistants", status: 405 }],
@@ -268,6 +270,35 @@ const SCHEMAS = {
       name: { type: "string", minLength: 1, maxLength: 80 },
       expiresInDays: { type: "integer", enum: [7, 30, 90, 365] },
       canWrite: { type: "boolean", description: "Also allow correcting prices and saving receipts (receipts:write)" }
+    }
+  },
+  AssistantPermissions: {
+    type: "object",
+    properties: {
+      areas: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            key: { type: "string" },
+            label: { type: "string" },
+            description: { type: "string" },
+            levels: { type: "array", items: { type: "object", properties: { key: { type: "string" }, label: { type: "string" } } } },
+            level: { type: "string", enum: ["off", "view", "edit", "full"] }
+          }
+        }
+      }
+    }
+  },
+  ChangeAssistantPermissions: {
+    type: "object",
+    required: ["permissions"],
+    properties: {
+      permissions: {
+        type: "object",
+        description: "Area key to level, such as { \"receipts\": \"view\" }",
+        additionalProperties: { type: "string", enum: ["off", "view", "edit", "full"] }
+      }
     }
   },
   ApiToken: {
