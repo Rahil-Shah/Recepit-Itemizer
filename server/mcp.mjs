@@ -15,12 +15,12 @@
 // that say they come from a web page on another origin are refused outright,
 // as the spec asks, unless the origin is this site or listed in CORS_ORIGINS.
 //
-// The tools themselves live in server/mcp-tools.mjs.
+// Which tools a connection gets is decided in server/mcp-registry.mjs.
 
 import { createApiTokenAuth } from "./api-tokens.mjs";
 import { corsOrigins } from "./api-platform.mjs";
 import { publicOrigin } from "./public-url.mjs";
-import { findTool, listTools, runTool } from "./mcp-tools.mjs";
+import { createToolContext, findTool, listTools, runTool } from "./mcp-registry.mjs";
 
 // Newest first. A client asking for one of these gets it; anything else gets
 // the newest, and the client decides whether it can carry on.
@@ -74,7 +74,7 @@ export async function handleRequest(message, ctx) {
     case "ping":
       return rpcResult(id, {});
     case "tools/list":
-      return rpcResult(id, { tools: listTools(ctx.scopes) });
+      return rpcResult(id, { tools: listTools(ctx) });
     case "tools/call": {
       const tool = findTool(params.name);
       if (!tool) return rpcError(id, -32602, `Unknown tool: ${String(params.name).slice(0, 100)}`);
@@ -82,7 +82,7 @@ export async function handleRequest(message, ctx) {
       if (outcome.error) {
         return rpcResult(id, { content: [{ type: "text", text: outcome.error }], isError: true });
       }
-      return rpcResult(id, { content: [{ type: "text", text: JSON.stringify(outcome.data, null, 2) }] });
+      return rpcResult(id, { content: outcome.content });
     }
     // Not offered (see capabilities), but some clients ask regardless; an
     // empty list is a friendlier answer than an error.
@@ -136,7 +136,16 @@ export function registerMcp(app, prisma, { limiters = [] } = {}) {
       return res.status(400).json(rpcError(null, -32600, `A batch must hold 1-${MAX_BATCH} messages.`));
     }
 
-    const ctx = { prisma, userId: req.userId, isAdmin: req.isAdmin, scopes: req.scopes };
+    const ctx = createToolContext({
+      app,
+      prisma,
+      origin: publicOrigin(req),
+      userId: req.userId,
+      userEmail: req.userEmail,
+      isAdmin: req.isAdmin,
+      scopes: req.scopes,
+      permissions: req.permissions
+    });
     const responses = [];
     for (const message of messages) {
       if (!isObject(message) || message.jsonrpc !== "2.0") {

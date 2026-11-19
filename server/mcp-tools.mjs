@@ -20,7 +20,8 @@
 // through a share link).
 //
 // Arguments are checked field by field (server/mcp-args.mjs) against the same
-// limits the REST routes apply.
+// limits the REST routes apply. server/mcp-registry.mjs decides which tools a
+// connection may use.
 
 import { ensureSelfPerson } from "./people.mjs";
 import { calculateSplit, personBreakdown, describeSplit } from "./split.mjs";
@@ -385,12 +386,6 @@ function scannedItems(value) {
 
 // --- Writing -----------------------------------------------------------------
 
-function requireWrite(ctx) {
-  if (!ctx.scopes.has(SCOPE_WRITE)) {
-    throw new ToolError("This connection can only read receipts. Create a token that allows changes in Receipt Ring's Settings.");
-  }
-}
-
 /**
  * Resolve names to the account's people, adding any that do not exist yet
  * (up to the same ten-person limit as the People list in the app). Returns a
@@ -530,7 +525,7 @@ const dateProps = {
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 
-export const TOOLS = [
+export const RECEIPT_TOOLS = [
   {
     name: "list_receipts",
     title: "List receipts",
@@ -981,7 +976,6 @@ export const TOOLS = [
       additionalProperties: false
     },
     async run(args, ctx) {
-      requireWrite(ctx);
       checkKeys(args, ["receipt_id", "expected_version", "line_prices", "tax", "store_name", "add_lines", "ignore_line_ids", "restore_line_ids"]);
       const receiptId = id(args.receipt_id, "receipt_id");
       const version = typeof args.expected_version === "string" ? new Date(args.expected_version) : null;
@@ -1125,7 +1119,6 @@ export const TOOLS = [
       additionalProperties: false
     },
     async run(args, ctx) {
-      requireWrite(ctx);
       checkKeys(args, ["store_name", "category", "tax", "items"]);
       const storeName = text(args.store_name, "store_name");
       const category = choice(args.category, "category", CATEGORIES, "Groceries");
@@ -1158,38 +1151,3 @@ export const TOOLS = [
     }
   }
 ];
-
-const TOOLS_BY_NAME = new Map(TOOLS.map((tool) => [tool.name, tool]));
-
-/** The tools this connection may call, as tools/list describes them. */
-export function listTools(scopes) {
-  return TOOLS.filter((tool) => scopes.has(tool.scope)).map((tool) => ({
-    name: tool.name,
-    title: tool.title,
-    description: tool.description,
-    inputSchema: tool.inputSchema,
-    annotations: { title: tool.title, ...tool.annotations }
-  }));
-}
-
-export function findTool(name) {
-  return typeof name === "string" ? TOOLS_BY_NAME.get(name) ?? null : null;
-}
-
-/**
- * Run a tool. Returns { data } or { error }, where an error is a message the
- * assistant may see; anything unexpected is logged and reported vaguely.
- */
-export async function runTool(tool, args, ctx) {
-  if (args !== undefined && !isPlainObject(args)) return { error: "arguments must be an object." };
-  if (!ctx.scopes.has(tool.scope)) {
-    return { error: "This connection can only read receipts. Create a token that allows changes in Receipt Ring's Settings." };
-  }
-  try {
-    return { data: await tool.run(args ?? {}, ctx) };
-  } catch (error) {
-    if (error instanceof ToolError) return { error: error.message };
-    console.error(`MCP tool ${tool.name} failed:`, error);
-    return { error: "Receipt Ring could not finish that. Try again in a moment." };
-  }
-}

@@ -1,12 +1,43 @@
 // What an account's owner lets AI assistants do (server/assistant-permissions.mjs).
 import test from "node:test";
 import assert from "node:assert/strict";
-import { AREAS } from "../server/assistant-permissions.mjs";
-import { createFakePlaid, startTestServer } from "./helpers/test-server.mjs";
+import { AREAS, LEVELS } from "../server/assistant-permissions.mjs";
+import { TOOLS } from "../server/mcp-registry.mjs";
+import { JPEG_DATA_URL, createFakePlaid, startTestServer } from "./helpers/test-server.mjs";
 
 const plaid = createFakePlaid();
 const server = await startTestServer({}, { plaid });
 test.after(() => server.close());
+
+async function rpc(token, method, params, headers = {}) {
+  const response = await fetch(`${server.baseUrl}/api/mcp`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}`, ...headers },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params })
+  });
+  assert.equal(response.status, 200);
+  return (await response.json()).result;
+}
+
+async function call(token, name, args = {}) {
+  const result = await rpc(token, "tools/call", { name, arguments: args });
+  const [first] = result.content;
+  if (result.isError) return { error: first.text };
+  return first.type === "text" ? { data: JSON.parse(first.text) } : { content: result.content };
+}
+
+async function refused(token, name, args, pattern) {
+  const result = await call(token, name, args);
+  assert.match(result.error ?? "it was allowed", pattern, name);
+}
+
+const toolNames = async (token) => (await rpc(token, "tools/list")).tools.map((tool) => tool.name);
+
+async function tokenFor(user, access = "full") {
+  const created = await user.post("/api/tokens", { name: `Claude ${access}`, expiresInDays: 30, access });
+  assert.equal(created.status, 201, JSON.stringify(created.body));
+  return created.body.token;
+}
 
 const permit = async (user, permissions) => {
   const saved = await user.put("/api/assistant-permissions", { permissions });
@@ -14,7 +45,49 @@ const permit = async (user, permissions) => {
   return Object.fromEntries(saved.body.areas.map((area) => [area.key, area.level]));
 };
 
+/** An account with Sam, a photo, and a $10 receipt split evenly. */
+async function setup(user, { createdAt } = {}) {
+  user ??= await server.signUp({ name: "Rahil" });
+  const people = (await user.get("/api/people")).body;
+  const me = people.find((person) => person.isSelf) ?? people[0];
+  const sam = people.find((person) => person.name === "Sam") ?? (await user.post("/api/people", { name: "Sam" })).body;
+  const saved = await user.post("/api/receipts", {
+    storeName: "Corner Shop",
+    category: "Groceries",
+    subtotal: 10,
+    tax: 0,
+    total: 10,
+    imageDataUrl: JPEG_DATA_URL,
+    people: [{ clientId: me.id }, { clientId: sam.id }],
+    lines: [
+      { clientId: "a", label: "GV SHRD MOZZ", amount: 4, isFood: true },
+      { clientId: "b", label: "SOAP", amount: 6 }
+    ],
+    assignments: ["a", "b"].flatMap((line) => [me, sam].map((person) => ({ lineClientId: line, personClientId: person.id, mode: "equal", value: 0 })))
+  });
+  assert.equal(saved.status, 201, JSON.stringify(saved.body));
+  if (createdAt) await server.prisma.receipt.update({ where: { id: saved.body.id }, data: { createdAt: new Date(createdAt) } });
+  return { user, me, sam, receiptId: saved.body.id, token: await tokenFor(user) };
+}
+
 // --- Who may do what ----------------------------------------------------------
+
+test("every tool sits in an area, at a level that area offers", () => {
+  const areas = new Map(AREAS.map((area) => [area.key, area]));
+  assert.equal(new Set(TOOLS.map((tool) => tool.name)).size, TOOLS.length);
+  for (const tool of TOOLS) {
+    const area = areas.get(tool.area);
+    assert.ok(area, `${tool.name} is in an unknown area`);
+    assert.ok(area.levels.includes(tool.level) && tool.level !== "off", `${tool.name}: ${tool.level}`);
+    assert.equal(Boolean(tool.adminOnly), Boolean(area.adminOnly), tool.name);
+    // View only has to mean that: nothing that writes may sit there.
+    assert.equal(tool.level === "view", tool.annotations.readOnlyHint === true && tool.name !== "identify_items", tool.name);
+    if (tool.name.match(/^(delete|remove|disconnect|stop|sign_out|forget)/)) {
+      assert.equal(tool.level, "full", tool.name);
+      assert.equal(tool.annotations.destructiveHint, true, tool.name);
+    }
+  }
+});
 
 test("permissions start at full, are saved one area at a time, and belong to one account", async () => {
   const user = await server.signUp();
@@ -42,4 +115,39 @@ test("permissions start at full, are saved one area at a time, and belong to one
   }
   assert.equal((await user.put("/api/assistant-permissions", { permissions: { receipts: "off", nothing: "full" } })).status, 400);
   assert.equal((await user.get("/api/assistant-permissions")).body.areas[0].level, "view", "a refused change saves nothing");
+});
+
+test("each level hides and refuses the tools above it, at once, on a connection already open", async () => {
+  const { user, token } = await setup();
+  const own = TOOLS.filter((tool) => !tool.adminOnly);
+  for (const area of AREAS.filter((area) => !area.adminOnly)) {
+    for (const level of area.levels) {
+      await permit(user, { [area.key]: level });
+      const listed = new Set(await toolNames(token));
+      for (const tool of own) {
+        const allowed = tool.area !== area.key || LEVELS.indexOf(tool.level) <= LEVELS.indexOf(level);
+        assert.equal(listed.has(tool.name), allowed, `${tool.name} with ${area.key} at ${level}`);
+      }
+      for (const tool of own.filter((tool) => !listed.has(tool.name))) {
+        await refused(token, tool.name, {}, /account owner has set ".*" to ".*" for assistants.*Settings → Assistant permissions/);
+      }
+    }
+  }
+});
+
+test("no assistant can raise its own access or pose as the site", async () => {
+  const { user, token } = await setup();
+  const properties = TOOLS.map((tool) => `${tool.name} ${Object.keys(tool.inputSchema.properties ?? {}).join(" ")}`).join("\n");
+  assert.doesNotMatch(properties, /password|permission|api_key|scope|create_token/i);
+
+  // The token opens the MCP endpoint and nothing else.
+  const bearer = server.client({ token });
+  assert.equal((await bearer.put("/api/assistant-permissions", { permissions: { receipts: "off" } })).status, 401);
+  assert.equal((await bearer.post("/api/tokens", { name: "x", expiresInDays: 30, access: "full" })).status, 401);
+
+  // An internal request is told apart by the object itself, not by anything sent.
+  const spoof = await fetch(`${server.baseUrl}/api/auth/me`, {
+    headers: { "X-User-Id": user.user.id, "X-Internal": "1", "X-Forwarded-For": `account:${user.user.id}`, "X-Forwarded-Host": "internal" }
+  });
+  assert.equal(spoof.status, 401);
 });

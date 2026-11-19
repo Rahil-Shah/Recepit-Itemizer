@@ -1,19 +1,21 @@
 // Credentials for an AI assistant: personal access tokens, and the OAuth
 // grants an app such as claude.ai holds after the user approves it
 // (server/oauth.mjs). Both open the MCP endpoint (server/mcp.mjs) and nothing
-// else -- every other route takes a session -- so a token handed to an
-// assistant cannot read a photo, touch the bank side, change the password or
-// mint more tokens.
+// else: every other route takes a session. What the endpoint offers in turn is
+// a fixed list of tools (server/mcp-registry.mjs), none of which can change the
+// password, delete the account, create a token or loosen its own permissions.
 //
 // Tokens are 32 random bytes behind a fixed prefix that says what they are
 // (rr_pat_ personal, rr_oat_ OAuth access, rr_ort_ OAuth refresh), which also
 // lets a secret scanner recognise one pasted somewhere it should not be. Only
 // the SHA-256 of a token is stored; the token itself is shown once.
 //
-// Scopes: receipts:read lets the assistant look; receipts:write also lets it
-// correct prices and save new receipts; account:full is for everything else in
-// the app. Changing the password revokes every token and grant the account
-// holds, as it signs out every other session.
+// Scopes say how much the owner handed over when they connected it:
+// receipts:read lets the assistant look; receipts:write also lets it correct
+// receipts and save new ones; account:full also opens everything else in the
+// app. Within that, the owner decides area by area what assistants may do
+// (server/assistant-permissions.mjs). Changing the password revokes every token
+// and grant the account holds, as it signs out every other session.
 
 import { generateSessionToken, hashToken } from "./crypto.mjs";
 import { isAdmin, isLockedOut } from "./access.mjs";
