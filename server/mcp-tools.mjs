@@ -537,6 +537,8 @@ export const TOOLS = [
     description:
       "List the user's saved receipts, newest first, with store, date, totals and who is on each. Use it to find the receipt a photo or question is about: filter by store name, date range, total, or a person on the receipt.",
     scope: SCOPE_READ,
+    area: "receipts",
+    level: "view",
     annotations: READ_ONLY,
     inputSchema: {
       type: "object",
@@ -581,6 +583,8 @@ export const TOOLS = [
     description:
       "One saved receipt in full: every item with its price, who is on it and each person's share, what each person owes in total (items plus their share of tax), and checks on whether the items add up to the saved subtotal and total. The account owner is assumed to have paid; everyone else's total is what they owe the owner. Returns a version to pass to update_receipt.",
     scope: SCOPE_READ,
+    area: "receipts",
+    level: "view",
     annotations: READ_ONLY,
     inputSchema: {
       type: "object",
@@ -599,6 +603,8 @@ export const TOOLS = [
     description:
       "Find items across all saved receipts by name, as printed or as identified (e.g. \"milk\", \"MOZZ\"), or by item code. Shows the store, date, price and who it was split with. Good for \"when did I last buy X\" or \"how much did X cost\".",
     scope: SCOPE_READ,
+    area: "receipts",
+    level: "view",
     annotations: READ_ONLY,
     inputSchema: {
       type: "object",
@@ -660,6 +666,8 @@ export const TOOLS = [
     title: "List people",
     description: "The people the user splits receipts with. is_you marks the account owner.",
     scope: SCOPE_READ,
+    area: "people",
+    level: "view",
     annotations: READ_ONLY,
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     async run(args, ctx) {
@@ -678,6 +686,8 @@ export const TOOLS = [
     description:
       "Everything one person was on across saved receipts (or one receipt): each item, how it was split, their share, their share of tax and their total per receipt, and a grand total. Answers \"what did Sam have\" and \"how much does Sam owe me\". Use \"me\" for the account owner.",
     scope: SCOPE_READ,
+    area: "receipts",
+    level: "view",
     annotations: READ_ONLY,
     inputSchema: {
       type: "object",
@@ -740,6 +750,8 @@ export const TOOLS = [
     description:
       "Totals per person across saved receipts (optionally by store or dates): what each person's share came to, items plus tax. The account owner is assumed to have paid every receipt, so everyone else's total is what they owe the owner. Also reports receipts nobody was split with and amounts left on nobody.",
     scope: SCOPE_READ,
+    area: "receipts",
+    level: "view",
     annotations: READ_ONLY,
     inputSchema: {
       type: "object",
@@ -796,6 +808,8 @@ export const TOOLS = [
     description:
       "Check items read from a receipt photo against the copy saved in Receipt Ring, without changing anything. Read every line item from the photo (label as printed, price, and the item code if one is printed), find the saved receipt with list_receipts, then call this. It pairs each scanned item with a saved line and reports price differences, items missing from either side, and how the subtotal, tax and total compare. Its suggested_update can be passed to update_receipt once the user confirms. Discounts are items with negative prices.",
     scope: SCOPE_READ,
+    area: "receipts",
+    level: "view",
     annotations: READ_ONLY,
     inputSchema: {
       type: "object",
@@ -924,6 +938,8 @@ export const TOOLS = [
     description:
       "Correct a saved receipt: change item prices, the tax or store name, add items that were missed (optionally split evenly between named people), or ignore/restore items so they do not count. The subtotal and total are recalculated from the items, as the app does, and each person's split follows the new prices. Pass expected_version from get_receipt or compare_receipt; if the receipt changed since, nothing is written and you should read it again. Only call this with changes the user has agreed to.",
     scope: SCOPE_WRITE,
+    area: "receipts",
+    level: "edit",
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     inputSchema: {
       type: "object",
@@ -1077,6 +1093,8 @@ export const TOOLS = [
     description:
       "Save a receipt that is not in Receipt Ring yet, from items read off a photo. Check with list_receipts first that it is not already saved. Each item can be split evenly between named people (names from list_people, or \"me\"; a new name is added to the account's people). The photo itself is not stored. The subtotal and total are worked out from the items and tax.",
     scope: SCOPE_WRITE,
+    area: "receipts",
+    level: "edit",
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     inputSchema: {
       type: "object",
