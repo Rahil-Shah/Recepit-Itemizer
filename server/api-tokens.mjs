@@ -18,6 +18,7 @@
 import { generateSessionToken, hashToken } from "./crypto.mjs";
 import { isAdmin, isLockedOut } from "./access.mjs";
 import { publicOrigin } from "./public-url.mjs";
+import { resolvePermissions } from "./assistant-permissions.mjs";
 
 export const SCOPE_READ = "receipts:read";
 export const SCOPE_WRITE = "receipts:write";
@@ -238,7 +239,8 @@ function unauthorized(req, res, { error, description }) {
  * Middleware for the MCP endpoint: accepts a personal access token or an
  * OAuth access token, and nothing else -- not a session, so a browser's
  * cookie can never drive it. Sets req.userId, req.userEmail, req.isAdmin,
- * req.scopes (a Set) and req.credential ("personal" or "oauth").
+ * req.scopes (a Set), req.permissions (the account's own table of what an
+ * assistant may do) and req.credential ("personal" or "oauth").
  */
 export function createApiTokenAuth(prisma) {
   async function touch(model, id, lastUsedAt) {
@@ -262,13 +264,13 @@ export function createApiTokenAuth(prisma) {
       if (token.startsWith(TOKEN_PREFIX.personal)) {
         const row = await prisma.apiToken.findUnique({
           where: { tokenHash: hashToken(token) },
-          select: { id: true, userId: true, scopes: true, expiresAt: true, lastUsedAt: true, user: { select: { email: true } } }
+          select: { id: true, userId: true, scopes: true, expiresAt: true, lastUsedAt: true, user: { select: { email: true, assistantPermissions: true } } }
         });
         if (row && row.expiresAt > now) credential = { kind: "personal", model: "apiToken", ...row };
       } else {
         const row = await prisma.oAuthGrant.findUnique({
           where: { accessTokenHash: hashToken(token) },
-          select: { id: true, userId: true, scopes: true, accessExpiresAt: true, lastUsedAt: true, user: { select: { email: true } } }
+          select: { id: true, userId: true, scopes: true, accessExpiresAt: true, lastUsedAt: true, user: { select: { email: true, assistantPermissions: true } } }
         });
         if (row && row.accessExpiresAt > now) credential = { kind: "oauth", model: "oAuthGrant", ...row };
       }
@@ -284,6 +286,7 @@ export function createApiTokenAuth(prisma) {
       req.userEmail = credential.user.email;
       req.isAdmin = isAdmin(credential.user.email);
       req.scopes = new Set(normalizeScopes(parseScopes(credential.scopes)));
+      req.permissions = resolvePermissions(credential.user.assistantPermissions);
       req.credential = credential.kind;
       next();
     } catch (error) {
