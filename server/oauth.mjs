@@ -33,9 +33,10 @@
 import crypto from "node:crypto";
 import express from "express";
 import { generateSessionToken, hashToken } from "./crypto.mjs";
-import { isLockedOut } from "./access.mjs";
+import { isAdmin, isLockedOut } from "./access.mjs";
 import {
   ALL_SCOPES,
+  SCOPE_FULL,
   SCOPE_READ,
   SCOPE_WRITE,
   generateApiToken,
@@ -69,8 +70,12 @@ export const AUTHORIZE_RATE_LIMIT = { windowMs: 15 * 60 * 1000, max: 120, messag
 export const METADATA_RATE_LIMIT = { windowMs: 15 * 60 * 1000, max: 300, message: "Too many requests. Try again later." };
 
 const SCOPE_DESCRIPTIONS = {
-  [SCOPE_READ]: "See your receipts, their items and prices, the people you split with, and who owes what",
-  [SCOPE_WRITE]: "Correct prices, tax and items on your saved receipts, and save new receipts"
+  [SCOPE_READ]: () => "See your receipts, their items and prices, the people you split with, and who owes what",
+  [SCOPE_WRITE]: () => "Correct prices, tax, items and splits on your saved receipts, and save new receipts",
+  [SCOPE_FULL]: (admin) =>
+    "Do almost anything else you can do in the app: see receipt photos, delete receipts, create public links, and manage people, " +
+    "rent, budgets, your profile and where you are signed in" +
+    (admin ? ", plus your bank transactions and the admin tools, because this is an admin account" : "")
 };
 
 // --- Small helpers ---------------------------------------------------------------
@@ -374,7 +379,7 @@ function consentPage(res, request, session) {
   const target = new URL(request.redirectUri);
   pageHeaders(res, nonce, target.origin);
   const who = session.user.name ? `${session.user.name} (${session.user.email})` : session.user.email;
-  const scopes = request.scopes.map((scope) => `<li>${escapeHtml(SCOPE_DESCRIPTIONS[scope])}</li>`).join("");
+  const scopes = request.scopes.map((scope) => `<li>${escapeHtml(SCOPE_DESCRIPTIONS[scope](isAdmin(session.user.email)))}</li>`).join("");
   res.send(
     page(
       nonce,
@@ -392,7 +397,7 @@ ${hiddenFields(request)}
 <button type="submit" name="decision" value="allow" class="primary">Allow</button>
 </div>
 </form>
-<p class="fine">You can disconnect it at any time under Settings → Claude &amp; AI assistants. It never sees your password or receipt photos.</p>`
+<p class="fine">You can disconnect it at any time under Settings → Claude &amp; AI assistants. It never sees your password.</p>`
     )
   );
 }

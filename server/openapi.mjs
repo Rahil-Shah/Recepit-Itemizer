@@ -265,11 +265,16 @@ const SCHEMAS = {
   },
   CreateApiToken: {
     type: "object",
-    required: ["name", "expiresInDays", "canWrite"],
+    required: ["name", "expiresInDays", "access"],
     properties: {
       name: { type: "string", minLength: 1, maxLength: 80 },
       expiresInDays: { type: "integer", enum: [7, 30, 90, 365] },
-      canWrite: { type: "boolean", description: "Also allow correcting prices and saving receipts (receipts:write)" }
+      access: {
+        type: "string",
+        enum: ["read", "write", "full"],
+        description: "read receipts; also correct and save them (write); or everything the account's assistant permissions allow (full)"
+      },
+      canWrite: { type: "boolean", deprecated: true, description: "The older form of access: true for write, false for read" }
     }
   },
   AssistantPermissions: {
@@ -307,7 +312,7 @@ const SCHEMAS = {
       id: { type: "string" },
       name: { type: "string" },
       prefix: { type: "string", description: "The token's first characters, to tell tokens apart" },
-      scopes: { type: "array", items: { type: "string", enum: ["receipts:read", "receipts:write"] } },
+      scopes: { type: "array", items: { type: "string", enum: ["receipts:read", "receipts:write", "account:full"] } },
       expiresAt: { type: "string", format: "date-time" },
       lastUsedAt: { type: ["string", "null"], format: "date-time" },
       createdAt: { type: "string", format: "date-time" }

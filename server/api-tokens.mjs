@@ -11,8 +11,9 @@
 // the SHA-256 of a token is stored; the token itself is shown once.
 //
 // Scopes: receipts:read lets the assistant look; receipts:write also lets it
-// correct prices and save new receipts. Changing the password revokes every
-// token and grant the account holds, as it signs out every other session.
+// correct prices and save new receipts; account:full is for everything else in
+// the app. Changing the password revokes every token and grant the account
+// holds, as it signs out every other session.
 
 import { generateSessionToken, hashToken } from "./crypto.mjs";
 import { isAdmin, isLockedOut } from "./access.mjs";
@@ -20,7 +21,10 @@ import { publicOrigin } from "./public-url.mjs";
 
 export const SCOPE_READ = "receipts:read";
 export const SCOPE_WRITE = "receipts:write";
-export const ALL_SCOPES = [SCOPE_READ, SCOPE_WRITE];
+export const SCOPE_FULL = "account:full";
+export const ALL_SCOPES = [SCOPE_READ, SCOPE_WRITE, SCOPE_FULL];
+/** What a new token can be given, as the Settings form names it. */
+const ACCESS_SCOPES = { read: SCOPE_READ, write: SCOPE_WRITE, full: SCOPE_FULL };
 
 export const TOKEN_PREFIX = { personal: "rr_pat_", access: "rr_oat_", refresh: "rr_ort_" };
 const BEARER_PATTERN = /^Bearer\s+(rr_(?:pat|oat)_[A-Za-z0-9_-]{43})$/;
@@ -50,9 +54,10 @@ export function parseScopes(value) {
   return [...new Set(String(value ?? "").split(/\s+/).filter((scope) => known.has(scope)))];
 }
 
-/** Write access implies read: an assistant that may fix a price has to see it. */
+/** Each scope implies the ones before it: whoever may fix a price has to see it. */
 export function normalizeScopes(scopes) {
   const set = new Set(scopes);
+  if (set.has(SCOPE_FULL)) set.add(SCOPE_WRITE);
   if (set.has(SCOPE_WRITE)) set.add(SCOPE_READ);
   return ALL_SCOPES.filter((scope) => set.has(scope));
 }
@@ -132,8 +137,16 @@ export function registerApiTokens(app, requireAuth, prisma, { createLimiters = [
     if (!TOKEN_LIFETIMES_DAYS.includes(body.expiresInDays)) {
       return res.status(400).json({ error: `A token can last ${TOKEN_LIFETIMES_DAYS.join(", ")} days.` });
     }
-    if (typeof body.canWrite !== "boolean") {
-      return res.status(400).json({ error: "canWrite must be true or false." });
+    // canWrite is the older way to ask, before there was a third answer.
+    let access = body.access;
+    if (access === undefined) {
+      if (typeof body.canWrite !== "boolean") {
+        return res.status(400).json({ error: "access must be read, write or full." });
+      }
+      access = body.canWrite ? "write" : "read";
+    }
+    if (typeof access !== "string" || !Object.hasOwn(ACCESS_SCOPES, access)) {
+      return res.status(400).json({ error: "access must be read, write or full." });
     }
 
     try {
@@ -155,7 +168,7 @@ export function registerApiTokens(app, requireAuth, prisma, { createLimiters = [
           name,
           tokenHash: hashToken(token),
           prefix: token.slice(0, TOKEN_PREFIX.personal.length + 4),
-          scopes: normalizeScopes(body.canWrite ? [SCOPE_WRITE] : [SCOPE_READ]).join(" "),
+          scopes: normalizeScopes([ACCESS_SCOPES[access]]).join(" "),
           expiresAt: new Date(now.getTime() + body.expiresInDays * 24 * 60 * 60 * 1000)
         },
         select: tokenSelect
