@@ -20,8 +20,9 @@
 // through a share link).
 //
 // Arguments are checked field by field (server/mcp-args.mjs) against the same
-// limits the REST routes apply. server/mcp-registry.mjs decides which tools a
-// connection may use.
+// limits the REST routes apply. The tools for everything that is not reading or
+// correcting a receipt are in server/mcp-control-tools.mjs, and
+// server/mcp-registry.mjs decides which of them a connection may use.
 
 import { ensureSelfPerson } from "./people.mjs";
 import { calculateSplit, personBreakdown, describeSplit } from "./split.mjs";
@@ -130,7 +131,7 @@ function normalizeReceipt(receipt) {
   };
 }
 
-async function loadReceipt(ctx, receiptId, client = ctx.prisma) {
+export async function loadReceipt(ctx, receiptId, client = ctx.prisma) {
   const receipt = await client.receipt.findFirst({ where: { id: receiptId, userId: ctx.userId }, select: receiptSelect });
   if (!receipt) throw new ToolError(`No receipt with id ${receiptId}. Use list_receipts to find it.`);
   return normalizeReceipt(receipt);
@@ -1129,7 +1130,7 @@ export const RECEIPT_TOOLS = [
         const limit = maxReceiptsPerUser();
         const saved = await ctx.prisma.receipt.count({ where: { userId: ctx.userId } });
         if (saved >= limit) {
-          throw new ToolError(`The account has reached its limit of ${limit} saved receipts. Delete one in the app to save another.`);
+          throw new ToolError(`The account has reached its limit of ${limit} saved receipts. Delete one to save another.`);
         }
       }
 

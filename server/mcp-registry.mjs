@@ -10,13 +10,14 @@
 // tools/list leaves out what would be refused, but a client may hold an old
 // list, so a refusal also says why and where the owner can change it.
 
+import { CONTROL_TOOLS, ToolContent } from "./mcp-control-tools.mjs";
 import { RECEIPT_TOOLS } from "./mcp-tools.mjs";
 import { SCOPE_WRITE } from "./api-tokens.mjs";
 import { areaLabel, levelLabel, permits } from "./assistant-permissions.mjs";
 import { dispatch } from "./internal-request.mjs";
 import { ToolError, isPlainObject } from "./mcp-args.mjs";
 
-export const TOOLS = [...RECEIPT_TOOLS];
+export const TOOLS = [...RECEIPT_TOOLS, ...CONTROL_TOOLS];
 const TOOLS_BY_NAME = new Map(TOOLS.map((tool) => [tool.name, tool]));
 const CONNECTIONS = "Settings → Claude & AI assistants";
 const PERMISSIONS = "Settings → Assistant permissions";
@@ -103,7 +104,7 @@ export async function runTool(tool, args, ctx) {
   if (refused) return { error: refused };
   try {
     const result = await tool.run(args ?? {}, ctx);
-    return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
+    return { content: result instanceof ToolContent ? result.content : [{ type: "text", text: JSON.stringify(result, null, 2) }] };
   } catch (error) {
     if (error instanceof ToolError) return { error: error.message };
     console.error(`MCP tool ${tool.name} failed:`, error);

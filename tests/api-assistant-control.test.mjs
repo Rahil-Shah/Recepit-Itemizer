@@ -1,4 +1,6 @@
-// What an account's owner lets AI assistants do (server/assistant-permissions.mjs).
+// What assistants can do beyond receipts (server/mcp-control-tools.mjs), and
+// the three things that decide whether they may: the connection's scope, the
+// account's permissions, and being an admin (server/mcp-registry.mjs).
 import test from "node:test";
 import assert from "node:assert/strict";
 import { AREAS, LEVELS } from "../server/assistant-permissions.mjs";
@@ -24,6 +26,12 @@ async function call(token, name, args = {}) {
   const [first] = result.content;
   if (result.isError) return { error: first.text };
   return first.type === "text" ? { data: JSON.parse(first.text) } : { content: result.content };
+}
+
+async function ok(token, name, args) {
+  const result = await call(token, name, args);
+  assert.ok(!result.error, `${name} failed: ${result.error}`);
+  return result.data ?? result.content;
 }
 
 async function refused(token, name, args, pattern) {
@@ -150,4 +158,17 @@ test("no assistant can raise its own access or pose as the site", async () => {
     headers: { "X-User-Id": user.user.id, "X-Internal": "1", "X-Forwarded-For": `account:${user.user.id}`, "X-Forwarded-Host": "internal" }
   });
   assert.equal(spoof.status, 401);
+});
+
+// --- Each area ------------------------------------------------------------------
+
+test("receipts: deleting, and nobody else's", async () => {
+  const { token, receiptId } = await setup();
+  const stranger = await setup();
+  assert.ok((await call(stranger.token, "delete_receipt", { receipt_id: receiptId })).error);
+  const deleted = await ok(token, "delete_receipt", { receipt_id: receiptId });
+  assert.equal(deleted.store, "Corner Shop");
+  assert.equal(deleted.total, 10);
+  assert.equal(await server.prisma.receipt.count({ where: { id: receiptId } }), 0);
+  assert.equal(await server.prisma.receipt.count({ where: { id: stranger.receiptId } }), 1);
 });

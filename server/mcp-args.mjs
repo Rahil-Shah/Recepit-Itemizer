@@ -1,7 +1,8 @@
 // Checking the arguments of an MCP tool call, field by field.
 //
-// Used by the tools in server/mcp-tools.mjs. A bad argument comes back as a
-// ToolError the model can read and correct, not as a protocol error.
+// Shared by the receipt tools (server/mcp-tools.mjs) and the tools that run
+// the rest of the app (server/mcp-control-tools.mjs). A bad argument comes back
+// as a ToolError the model can read and correct, not as a protocol error.
 
 /** A problem with the call that the assistant can fix, shown to it as-is. */
 export class ToolError extends Error {}
