@@ -20,11 +20,15 @@
 //     signing in to the bank.
 
 import { SCOPE_FULL } from "./api-tokens.mjs";
-import { checkKeys, day, id } from "./mcp-args.mjs";
-import { loadReceipt } from "./mcp-tools.mjs";
+import { MAX_IMAGE_CHARS, parseImageDataUrl } from "./photos.mjs";
+import { ToolError, checkKeys, day, id } from "./mcp-args.mjs";
+import { READ_ONLY, loadReceipt } from "./mcp-tools.mjs";
 
 const CHANGES = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 const DESTROYS = { ...CHANGES, destructiveHint: true };
+
+// A serverless response is capped at 4.5 MB, and base64 is sent as it is.
+const MAX_PHOTO_RESPONSE = 4 * 1024 * 1024;
 
 /** A tool result that is not JSON text: the content blocks to send as they are. */
 export class ToolContent {
@@ -40,6 +44,10 @@ const object = (properties = {}, required = []) => ({
   additionalProperties: false
 });
 const receiptId = { type: "string", description: "From list_receipts." };
+const photoProp = {
+  type: ["string", "null"],
+  description: "The file as a base64 data URL (JPEG, PNG, WebP or PDF, up to about 1.4 MB), or null to take the saved one off."
+};
 
 const tool = (name, title, area, level, annotations, description, inputSchema, run, extra = {}) => ({
   name,
@@ -57,7 +65,49 @@ const tool = (name, title, area, level, annotations, description, inputSchema, r
   ...extra
 });
 
+/** A stored photo as something the assistant can look at. */
+async function photoContent(ctx, path, uri) {
+  const { body, headers } = await ctx.file(path);
+  const mimeType = String(headers["content-type"]);
+  const data = body.toString("base64");
+  if (data.length > MAX_PHOTO_RESPONSE) throw new ToolError("That photo is too large to send here. Open it in the app instead.");
+  return new ToolContent([
+    mimeType.startsWith("image/") ? { type: "image", data, mimeType } : { type: "resource", resource: { uri, mimeType, blob: data } }
+  ]);
+}
+
+function photoArg(value, name) {
+  if (value === null) return null;
+  if (typeof value !== "string" || value.length > MAX_IMAGE_CHARS || !parseImageDataUrl(value)) {
+    throw new ToolError(`${name} must be a base64 JPEG, PNG, WebP or PDF data URL.`);
+  }
+  return value;
+}
+
 const RECEIPTS = [
+  tool("get_receipt_photo", "See a receipt photo", "receipts", "view", READ_ONLY,
+    "The photo saved with a receipt, to look at or check against its items. get_receipt says whether there is one (has_photo).",
+    object({ receipt_id: receiptId }, ["receipt_id"]),
+    (args, ctx) => {
+      const receipt = id(args.receipt_id, "receipt_id");
+      return photoContent(ctx, `/receipts/${receipt}/image`, `receipt-ring://receipts/${receipt}/photo`);
+    }
+  ),
+  tool("set_receipt_photo", "Change a receipt photo", "receipts", "edit", { ...CHANGES, destructiveHint: true },
+    "Attach a photo to a saved receipt, replacing any it has, or take the photo off. Only useful when you hold the file itself.",
+    object({ receipt_id: receiptId, photo_data_url: photoProp }, ["receipt_id", "photo_data_url"]),
+    async (args, ctx) => {
+      if (args.photo_data_url === undefined) throw new ToolError("photo_data_url is required (null takes the photo off).");
+      const value = photoArg(args.photo_data_url, "photo_data_url");
+      const photo = value ? parseImageDataUrl(value) : null;
+      const { count } = await ctx.prisma.receipt.updateMany({
+        where: { id: id(args.receipt_id, "receipt_id"), userId: ctx.userId },
+        data: { imageData: photo?.data ?? null, imageMimeType: photo?.mimeType ?? null }
+      });
+      if (count === 0) throw new ToolError(`No receipt with id ${args.receipt_id}. Use list_receipts to find it.`);
+      return { updated: true, has_photo: Boolean(photo), note: "The receipt's version changed: read it again before update_receipt." };
+    }
+  ),
   tool("delete_receipt", "Delete a receipt", "receipts", "full", DESTROYS,
     "Delete a saved receipt for good, with its photo, splits and share links. It cannot be undone, so confirm the exact receipt with the user first.",
     object({ receipt_id: receiptId }, ["receipt_id"]),

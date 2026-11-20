@@ -524,7 +524,7 @@ const dateProps = {
   to: { type: "string", description: "Latest date, YYYY-MM-DD, inclusive." }
 };
 
-const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
+export const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 
 export const RECEIPT_TOOLS = [
   {
@@ -1086,7 +1086,7 @@ export const RECEIPT_TOOLS = [
     name: "create_receipt",
     title: "Save a new receipt",
     description:
-      "Save a receipt that is not in Receipt Ring yet, from items read off a photo. Check with list_receipts first that it is not already saved. Each item can be split evenly between named people (names from list_people, or \"me\"; a new name is added to the account's people). The photo itself is not stored. The subtotal and total are worked out from the items and tax.",
+      "Save a receipt that is not in Receipt Ring yet, from items read off a photo. Check with list_receipts first that it is not already saved. Each item can be split evenly between named people (names from list_people, or \"me\"; a new name is added to the account's people). The photo itself is not stored; set_receipt_photo can add one. The subtotal and total are worked out from the items and tax.",
     scope: SCOPE_WRITE,
     area: "receipts",
     level: "edit",

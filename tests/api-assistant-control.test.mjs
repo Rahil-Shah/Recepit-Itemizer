@@ -162,10 +162,26 @@ test("no assistant can raise its own access or pose as the site", async () => {
 
 // --- Each area ------------------------------------------------------------------
 
-test("receipts: deleting, and nobody else's", async () => {
+test("receipts: photos, deleting, and nobody else's", async () => {
   const { token, receiptId } = await setup();
   const stranger = await setup();
-  assert.ok((await call(stranger.token, "delete_receipt", { receipt_id: receiptId })).error);
+
+  const [image] = await ok(token, "get_receipt_photo", { receipt_id: receiptId });
+  assert.equal(image.type, "image");
+  assert.equal(`data:${image.mimeType};base64,${image.data}`, JPEG_DATA_URL);
+
+  for (const [name, args] of [
+    ["get_receipt_photo", {}], ["set_receipt_photo", { photo_data_url: null }], ["delete_receipt", {}]
+  ]) {
+    assert.ok((await call(stranger.token, name, { receipt_id: receiptId, ...args })).error, name);
+  }
+
+  await refused(token, "set_receipt_photo", { receipt_id: receiptId, photo_data_url: "data:text/html;base64,AAAA" }, /must be a base64/);
+  await refused(token, "set_receipt_photo", { receipt_id: receiptId }, /required/);
+  assert.equal((await ok(token, "set_receipt_photo", { receipt_id: receiptId, photo_data_url: null })).has_photo, false);
+  assert.ok((await call(token, "get_receipt_photo", { receipt_id: receiptId })).error);
+  assert.equal((await ok(token, "set_receipt_photo", { receipt_id: receiptId, photo_data_url: JPEG_DATA_URL })).has_photo, true);
+
   const deleted = await ok(token, "delete_receipt", { receipt_id: receiptId });
   assert.equal(deleted.store, "Corner Shop");
   assert.equal(deleted.total, 10);
