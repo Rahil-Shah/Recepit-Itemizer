@@ -20,6 +20,8 @@
 //     signing in to the bank.
 
 import { SCOPE_FULL } from "./api-tokens.mjs";
+import { codeKey, labelKey, storeKey } from "./label-key.mjs";
+import { normalizeStoredItemCode } from "./identification.mjs";
 import { MAX_IMAGE_CHARS, parseImageDataUrl } from "./photos.mjs";
 import { ToolError, bool, checkKeys, day, id, integer, text } from "./mcp-args.mjs";
 import { READ_ONLY, findPerson, loadReceipt } from "./mcp-tools.mjs";
@@ -200,4 +202,77 @@ const SHARING = [
   )
 ];
 
-export const CONTROL_TOOLS = [...RECEIPTS, ...PEOPLE, ...SHARING];
+/** Where a name is filed: under the item code when there is one, else the label. */
+function nameKey(args) {
+  const code = text(args.item_code, "item_code", { max: 40 });
+  if (code) {
+    if (!normalizeStoredItemCode(code)) throw new ToolError("item_code must be 1-20 digits.");
+    return codeKey(code);
+  }
+  const key = labelKey(text(args.label, "label", { required: true }));
+  if (!key) throw new ToolError("label needs at least one word that is not a size or a code.");
+  return key;
+}
+const storeArg = (args) => storeKey(text(args.store, "store", { max: 120 }) ?? "");
+
+const ITEMS = [
+  tool("list_item_names", "List saved item names", "items", "view", READ_ONLY,
+    "The names the user confirmed for receipt shorthand, used to name the same item on later receipts.",
+    object({ query: { type: "string", description: "Part of the name or the shorthand." } }),
+    async (args, ctx) => {
+      const query = text(args.query, "query", { max: 100 })?.toLowerCase();
+      const { aliases } = await ctx.api("GET", "/item-aliases");
+      const found = aliases.filter((alias) => !query || `${alias.resolvedName} ${alias.lookupKey}`.toLowerCase().includes(query));
+      return {
+        total_matching: found.length,
+        names: found.slice(0, 200).map((alias) => ({
+          key: alias.lookupKey,
+          store: alias.storeKey || null,
+          name: alias.resolvedName,
+          ...(alias.brand ? { brand: alias.brand } : {}),
+          ...(alias.size ? { size: alias.size } : {}),
+          times_confirmed: alias.timesConfirmed
+        }))
+      };
+    }
+  ),
+  tool("save_item_name", "Save an item name", "items", "full", CHANGES,
+    "Remember what a receipt's shorthand means, so the app names the item by itself on later receipts. Give the item code when one was printed, otherwise the label. To name an item on one receipt, use update_receipt's line_edits.",
+    object(
+      {
+        name: { type: "string", description: "What the item actually is." },
+        label: { type: "string", description: "The shorthand as printed." },
+        item_code: { type: "string" },
+        store: { type: "string", description: "The store it applies at. Leave out for any store." },
+        brand: { type: "string" },
+        size: { type: "string" }
+      },
+      ["name"]
+    ),
+    async (args, ctx) => {
+      const saved = await ctx.api("PUT", "/item-aliases", {
+        lookupKey: nameKey(args),
+        storeKey: storeArg(args),
+        resolvedName: text(args.name, "name", { required: true }),
+        brand: text(args.brand, "brand", { max: 80 }) ?? "",
+        size: text(args.size, "size", { max: 40 }) ?? ""
+      });
+      return { saved: true, key: saved.lookupKey, store: saved.storeKey || null, name: saved.resolvedName };
+    }
+  ),
+  tool("forget_item_name", "Forget an item name", "items", "full", DESTROYS,
+    "Forget a saved item name. Names already on saved receipts stay.",
+    object(
+      { key: { type: "string", description: "The key from list_item_names." }, store: { type: "string", description: "Its store, if it has one." } },
+      ["key"]
+    ),
+    async (args, ctx) => {
+      const query = new URLSearchParams({ lookupKey: text(args.key, "key", { required: true }), storeKey: storeArg(args) });
+      const { deleted } = await ctx.api("DELETE", `/item-aliases?${query}`);
+      if (deleted === 0) throw new ToolError("No saved name with that key and store. Use list_item_names to find it.");
+      return { forgotten: true };
+    }
+  )
+];
+
+export const CONTROL_TOOLS = [...RECEIPTS, ...PEOPLE, ...SHARING, ...ITEMS];

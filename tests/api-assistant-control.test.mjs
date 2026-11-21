@@ -211,3 +211,19 @@ test("sharing: a link opens the receipt until it is stopped", async () => {
   assert.equal((await ok(token, "list_share_links", { receipt_id: receiptId })).links.length, 0);
   await refused(token, "create_share_link", { receipt_id: receiptId, expires_in_minutes: 99999 }, /expires_in_minutes/);
 });
+
+test("item names: save, find and forget", async () => {
+  const { user, token } = await setup();
+  const saved = await ok(token, "save_item_name", { name: "Shredded Mozzarella", label: "GV SHRD MOZZ 8Z", store: "Corner  Shop" });
+  assert.deepEqual(saved, { saved: true, key: "gv shrd mozz", store: "corner shop", name: "Shredded Mozzarella" });
+  assert.equal((await ok(token, "save_item_name", { name: "Bananas", item_code: "0004011" })).key, "code:4011");
+  await refused(token, "save_item_name", { name: "x", label: "8 OZ" }, /at least one word/);
+  assert.equal((await user.get("/api/item-aliases")).body.aliases.length, 2);
+
+  const { names } = await ok(token, "list_item_names", { query: "mozz" });
+  assert.equal(names.length, 1);
+  await refused(token, "forget_item_name", { key: names[0].key }, /No saved name/);
+  await ok(token, "forget_item_name", { key: names[0].key, store: names[0].store });
+  assert.equal((await ok(token, "list_item_names")).total_matching, 1);
+
+});
