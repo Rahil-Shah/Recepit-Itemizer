@@ -23,7 +23,7 @@ import { SCOPE_FULL } from "./api-tokens.mjs";
 import { codeKey, labelKey, storeKey } from "./label-key.mjs";
 import { normalizeStoredItemCode } from "./identification.mjs";
 import { MAX_IMAGE_CHARS, parseImageDataUrl } from "./photos.mjs";
-import { ToolError, bool, checkKeys, day, id, integer, text } from "./mcp-args.mjs";
+import { ToolError, bool, checkKeys, day, id, integer, list, text } from "./mcp-args.mjs";
 import { READ_ONLY, findPerson, loadReceipt } from "./mcp-tools.mjs";
 
 const CHANGES = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false };
@@ -32,6 +32,7 @@ const DESTROYS = { ...CHANGES, destructiveHint: true };
 // Reaches out to Gemini, Plaid or the public web.
 const OUTSIDE = { openWorldHint: true };
 
+const MAX_IDENTIFY = 120;
 // A serverless response is capped at 4.5 MB, and base64 is sent as it is.
 const MAX_PHOTO_RESPONSE = 4 * 1024 * 1024;
 
@@ -271,6 +272,29 @@ const ITEMS = [
       const { deleted } = await ctx.api("DELETE", `/item-aliases?${query}`);
       if (deleted === 0) throw new ToolError("No saved name with that key and store. Use list_item_names to find it.");
       return { forgotten: true };
+    }
+  ),
+  tool("identify_items", "Look up what items are", "items", "full", { ...READ_ONLY, idempotentHint: false, ...OUTSIDE },
+    "Ask Gemini what the shorthand on a saved receipt stands for, using item codes, prices and the store. Uses the account's Gemini quota. Saves nothing: show the user the suggestions, then write the ones they accept with update_receipt's line_edits (name).",
+    object(
+      { receipt_id: receiptId, line_ids: { type: "array", items: { type: "string" }, description: "Only these items. Otherwise every item without a name." } },
+      ["receipt_id"]
+    ),
+    async (args, ctx) => {
+      ctx.need("receipts", "view");
+      const receipt = await loadReceipt(ctx, id(args.receipt_id, "receipt_id"));
+      const wanted = new Set(list(args.line_ids, "line_ids", { max: MAX_IDENTIFY }).map((value, index) => id(value, `line_ids[${index}]`)));
+      const lines = receipt.lines.filter((line) => (wanted.size > 0 ? wanted.has(line.id) : !line.ignored && !line.name)).slice(0, MAX_IDENTIFY);
+      if (lines.length === 0) return { suggestions: [], note: wanted.size > 0 ? "None of those items are on this receipt." : "Every item already has a name." };
+      const { items, grounded } = await ctx.api("POST", "/items/identify", {
+        storeName: receipt.storeName ?? "",
+        items: lines.map((line) => ({ id: line.id, label: line.label, itemCode: line.itemCode ?? "", amount: line.amount }))
+      });
+      const labels = new Map(lines.map((line) => [line.id, line.label]));
+      return {
+        searched_the_web: grounded,
+        suggestions: items.map(({ id: lineId, ...suggestion }) => ({ line_id: lineId, label: labels.get(lineId), ...suggestion }))
+      };
     }
   )
 ];

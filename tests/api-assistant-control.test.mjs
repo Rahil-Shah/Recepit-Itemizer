@@ -5,7 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { AREAS, LEVELS } from "../server/assistant-permissions.mjs";
 import { TOOLS } from "../server/mcp-registry.mjs";
-import { JPEG_DATA_URL, createFakePlaid, startTestServer } from "./helpers/test-server.mjs";
+import { JPEG_DATA_URL, createFakePlaid, startTestServer, stubGemini } from "./helpers/test-server.mjs";
 
 const plaid = createFakePlaid();
 const server = await startTestServer({}, { plaid });
@@ -172,7 +172,7 @@ test("receipts: photos, deleting, and nobody else's", async () => {
 
   for (const [name, args] of [
     ["get_receipt_photo", {}], ["set_receipt_photo", { photo_data_url: null }], ["delete_receipt", {}],
-    ["list_share_links", {}], ["create_share_link", {}]
+    ["list_share_links", {}], ["create_share_link", {}], ["identify_items", {}]
   ]) {
     assert.ok((await call(stranger.token, name, { receipt_id: receiptId, ...args })).error, name);
   }
@@ -212,8 +212,8 @@ test("sharing: a link opens the receipt until it is stopped", async () => {
   await refused(token, "create_share_link", { receipt_id: receiptId, expires_in_minutes: 99999 }, /expires_in_minutes/);
 });
 
-test("item names: save, find and forget", async () => {
-  const { user, token } = await setup();
+test("item names: save, find, forget, and ask Gemini", async () => {
+  const { user, token, receiptId } = await setup();
   const saved = await ok(token, "save_item_name", { name: "Shredded Mozzarella", label: "GV SHRD MOZZ 8Z", store: "Corner  Shop" });
   assert.deepEqual(saved, { saved: true, key: "gv shrd mozz", store: "corner shop", name: "Shredded Mozzarella" });
   assert.equal((await ok(token, "save_item_name", { name: "Bananas", item_code: "0004011" })).key, "code:4011");
@@ -226,4 +226,18 @@ test("item names: save, find and forget", async () => {
   await ok(token, "forget_item_name", { key: names[0].key, store: names[0].store });
   assert.equal((await ok(token, "list_item_names")).total_matching, 1);
 
+  // Without a key there is nothing to ask with.
+  await refused(token, "identify_items", { receipt_id: receiptId }, /Gemini key/);
+  await user.put("/api/gemini-key", { apiKey: `AIza${"x".repeat(35)}` });
+  const { items } = await ok(token, "get_receipt", { receipt_id: receiptId });
+  const restore = stubGemini(() => ({ items: [{ id: items[0].line_id, name: "Shredded Mozzarella", confidence: 0.9 }] }));
+  try {
+    const { suggestions } = await ok(token, "identify_items", { receipt_id: receiptId, line_ids: [items[0].line_id] });
+    assert.equal(suggestions.length, 1);
+    assert.equal(suggestions[0].line_id, items[0].line_id);
+    assert.equal(suggestions[0].label, "GV SHRD MOZZ");
+  } finally {
+    restore();
+  }
+  assert.equal(await server.prisma.itemAlias.count({ where: { userId: user.user.id } }), 1, "looking up saves nothing");
 });
