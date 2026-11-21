@@ -188,3 +188,12 @@ test("receipts: photos, deleting, and nobody else's", async () => {
   assert.equal(await server.prisma.receipt.count({ where: { id: receiptId } }), 0);
   assert.equal(await server.prisma.receipt.count({ where: { id: stranger.receiptId } }), 1);
 });
+
+test("people: add and remove", async () => {
+  const { user, token } = await setup();
+  const added = await ok(token, "add_person", { name: "Alex" });
+  assert.equal(added.name, "Alex");
+  assert.deepEqual(await ok(token, "remove_person", { person: "alex" }), { removed: "Alex" });
+  await refused(token, "remove_person", { person: "me" }, /./);
+  assert.equal((await user.get("/api/people")).body.length, 2);
+});

@@ -217,7 +217,7 @@ function receiptSummary(receipt) {
 }
 
 /** The account's people; "me" and its variants mean the owner. */
-async function findPerson(ctx, value, name) {
+export async function findPerson(ctx, value, name) {
   const wanted = text(value, name, { required: true });
   if (SELF_NAMES.has(wanted.toLowerCase())) return ensureSelfPerson(ctx.prisma, ctx.userId);
   const people = await ctx.prisma.accountPerson.findMany({ where: { userId: ctx.userId }, orderBy: { name: "asc" } });

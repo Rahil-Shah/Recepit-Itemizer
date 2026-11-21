@@ -21,8 +21,8 @@
 
 import { SCOPE_FULL } from "./api-tokens.mjs";
 import { MAX_IMAGE_CHARS, parseImageDataUrl } from "./photos.mjs";
-import { ToolError, checkKeys, day, id } from "./mcp-args.mjs";
-import { READ_ONLY, loadReceipt } from "./mcp-tools.mjs";
+import { ToolError, checkKeys, day, id, text } from "./mcp-args.mjs";
+import { READ_ONLY, findPerson, loadReceipt } from "./mcp-tools.mjs";
 
 const CHANGES = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 const DESTROYS = { ...CHANGES, destructiveHint: true };
@@ -119,4 +119,24 @@ const RECEIPTS = [
   )
 ];
 
-export const CONTROL_TOOLS = [...RECEIPTS];
+const PEOPLE = [
+  tool("add_person", "Add a person", "people", "edit", CHANGES,
+    "Add someone to the people the user splits receipts with. An account can have ten, the owner included.",
+    object({ name: { type: "string" } }, ["name"]),
+    async (args, ctx) => {
+      const person = await ctx.api("POST", "/people", { name: text(args.name, "name", { required: true }) });
+      return { person_id: person.id, name: person.name };
+    }
+  ),
+  tool("remove_person", "Remove a person", "people", "full", DESTROYS,
+    "Remove someone from the user's people. This also takes them off every saved receipt, so what they owed on past splits is lost. Confirm with the user first.",
+    object({ person: { type: "string", description: "A name or person_id from list_people." } }, ["person"]),
+    async (args, ctx) => {
+      const person = await findPerson(ctx, args.person, "person");
+      await ctx.api("DELETE", `/people/${person.id}`);
+      return { removed: person.name };
+    }
+  )
+];
+
+export const CONTROL_TOOLS = [...RECEIPTS, ...PEOPLE];
