@@ -180,6 +180,16 @@ const SHARING = [
       return { url: `${ctx.origin}${share.path}`, ...shareLink(share) };
     }
   ),
+  tool("update_share_link", "Change a share link", "sharing", "full", { ...CHANGES, ...OUTSIDE },
+    "Turn editing on or off for a live share link.",
+    object({ receipt_id: receiptId, link_id: { type: "string" }, can_edit: { type: "boolean" } }, ["receipt_id", "link_id", "can_edit"]),
+    async (args, ctx) => {
+      if (args.can_edit === undefined) throw new ToolError("can_edit is required.");
+      const canEdit = bool(args.can_edit, "can_edit");
+      if (canEdit) needReceiptFor(ctx, true);
+      return shareLink(await ctx.api("PATCH", `/receipts/${id(args.receipt_id, "receipt_id")}/shares/${id(args.link_id, "link_id")}`, { canEdit }));
+    }
+  ),
   tool("stop_sharing", "Stop a share link", "sharing", "full", DESTROYS,
     "End a share link straight away. Whoever has it can no longer open the receipt.",
     object({ receipt_id: receiptId, link_id: { type: "string" } }, ["receipt_id", "link_id"]),

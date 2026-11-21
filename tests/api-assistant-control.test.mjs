@@ -205,6 +205,7 @@ test("sharing: a link opens the receipt until it is stopped", async () => {
   assert.ok(link.url.startsWith(`${server.baseUrl}/`));
   assert.equal(link.can_edit, false);
   assert.ok(new Date(link.expires_at) - Date.now() <= 30 * 60_000);
+  assert.equal((await ok(token, "update_share_link", { receipt_id: receiptId, link_id: link.link_id, can_edit: true })).can_edit, true);
   assert.equal((await ok(token, "list_share_links", { receipt_id: receiptId })).links.length, 1);
   await ok(token, "stop_sharing", { receipt_id: receiptId, link_id: link.link_id });
   assert.equal((await ok(token, "list_share_links", { receipt_id: receiptId })).links.length, 0);
