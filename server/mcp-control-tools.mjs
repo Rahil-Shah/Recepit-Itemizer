@@ -21,11 +21,14 @@
 
 import { SCOPE_FULL } from "./api-tokens.mjs";
 import { MAX_IMAGE_CHARS, parseImageDataUrl } from "./photos.mjs";
-import { ToolError, checkKeys, day, id, text } from "./mcp-args.mjs";
+import { ToolError, bool, checkKeys, day, id, integer, text } from "./mcp-args.mjs";
 import { READ_ONLY, findPerson, loadReceipt } from "./mcp-tools.mjs";
 
 const CHANGES = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false };
+const ADDS = { ...CHANGES, idempotentHint: false };
 const DESTROYS = { ...CHANGES, destructiveHint: true };
+// Reaches out to Gemini, Plaid or the public web.
+const OUTSIDE = { openWorldHint: true };
 
 // A serverless response is capped at 4.5 MB, and base64 is sent as it is.
 const MAX_PHOTO_RESPONSE = 4 * 1024 * 1024;
@@ -84,6 +87,10 @@ function photoArg(value, name) {
   return value;
 }
 
+function shareLink(share) {
+  return { link_id: share.id, can_edit: share.canEdit, expires_at: share.expiresAt, created_at: share.createdAt };
+}
+
 const RECEIPTS = [
   tool("get_receipt_photo", "See a receipt photo", "receipts", "view", READ_ONLY,
     "The photo saved with a receipt, to look at or check against its items. get_receipt says whether there is one (has_photo).",
@@ -139,4 +146,48 @@ const PEOPLE = [
   )
 ];
 
-export const CONTROL_TOOLS = [...RECEIPTS, ...PEOPLE];
+/**
+ * A link opens the receipt to whoever holds it, the assistant included, so it
+ * cannot give more than the assistant may already do with the receipt itself.
+ */
+function needReceiptFor(ctx, canEdit) {
+  ctx.need("receipts", canEdit ? "edit" : "view", "Not allowed to share this receipt that way");
+}
+
+const SHARING = [
+  tool("list_share_links", "List a receipt's share links", "sharing", "view", READ_ONLY,
+    "The live public links to a receipt, when each expires and whether it allows editing. The addresses themselves are not stored, so they cannot be shown again.",
+    object({ receipt_id: receiptId }, ["receipt_id"]),
+    async (args, ctx) => ({ links: (await ctx.api("GET", `/receipts/${id(args.receipt_id, "receipt_id")}/shares`)).map(shareLink) })
+  ),
+  tool("create_share_link", "Create a share link", "sharing", "full", { ...ADDS, ...OUTSIDE },
+    "Create a public link to one receipt. Anyone who has it can see the items, totals and names on the split until it expires, and change them if can_edit is true. Only call this when the user asked to share that receipt. The address is shown once.",
+    object(
+      {
+        receipt_id: receiptId,
+        expires_in_minutes: { type: "integer", minimum: 1, maximum: 43200, default: 1440, description: "Up to 30 days (43200). A day if left out." },
+        can_edit: { type: "boolean", default: false }
+      },
+      ["receipt_id"]
+    ),
+    async (args, ctx) => {
+      const canEdit = bool(args.can_edit, "can_edit");
+      needReceiptFor(ctx, canEdit);
+      const share = await ctx.api("POST", `/receipts/${id(args.receipt_id, "receipt_id")}/shares`, {
+        expiresInMinutes: integer(args.expires_in_minutes, "expires_in_minutes", { min: 1, max: 43200, fallback: 1440 }),
+        canEdit
+      });
+      return { url: `${ctx.origin}${share.path}`, ...shareLink(share) };
+    }
+  ),
+  tool("stop_sharing", "Stop a share link", "sharing", "full", DESTROYS,
+    "End a share link straight away. Whoever has it can no longer open the receipt.",
+    object({ receipt_id: receiptId, link_id: { type: "string" } }, ["receipt_id", "link_id"]),
+    async (args, ctx) => {
+      await ctx.api("DELETE", `/receipts/${id(args.receipt_id, "receipt_id")}/shares/${id(args.link_id, "link_id")}`);
+      return { stopped: true };
+    }
+  )
+];
+
+export const CONTROL_TOOLS = [...RECEIPTS, ...PEOPLE, ...SHARING];

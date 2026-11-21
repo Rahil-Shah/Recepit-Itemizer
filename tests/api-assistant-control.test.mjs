@@ -171,7 +171,8 @@ test("receipts: photos, deleting, and nobody else's", async () => {
   assert.equal(`data:${image.mimeType};base64,${image.data}`, JPEG_DATA_URL);
 
   for (const [name, args] of [
-    ["get_receipt_photo", {}], ["set_receipt_photo", { photo_data_url: null }], ["delete_receipt", {}]
+    ["get_receipt_photo", {}], ["set_receipt_photo", { photo_data_url: null }], ["delete_receipt", {}],
+    ["list_share_links", {}], ["create_share_link", {}]
   ]) {
     assert.ok((await call(stranger.token, name, { receipt_id: receiptId, ...args })).error, name);
   }
@@ -196,4 +197,16 @@ test("people: add and remove", async () => {
   assert.deepEqual(await ok(token, "remove_person", { person: "alex" }), { removed: "Alex" });
   await refused(token, "remove_person", { person: "me" }, /./);
   assert.equal((await user.get("/api/people")).body.length, 2);
+});
+
+test("sharing: a link opens the receipt until it is stopped", async () => {
+  const { token, receiptId } = await setup();
+  const link = await ok(token, "create_share_link", { receipt_id: receiptId, expires_in_minutes: 30 });
+  assert.ok(link.url.startsWith(`${server.baseUrl}/`));
+  assert.equal(link.can_edit, false);
+  assert.ok(new Date(link.expires_at) - Date.now() <= 30 * 60_000);
+  assert.equal((await ok(token, "list_share_links", { receipt_id: receiptId })).links.length, 1);
+  await ok(token, "stop_sharing", { receipt_id: receiptId, link_id: link.link_id });
+  assert.equal((await ok(token, "list_share_links", { receipt_id: receiptId })).links.length, 0);
+  await refused(token, "create_share_link", { receipt_id: receiptId, expires_in_minutes: 99999 }, /expires_in_minutes/);
 });
