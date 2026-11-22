@@ -23,7 +23,7 @@ import { SCOPE_FULL } from "./api-tokens.mjs";
 import { codeKey, labelKey, storeKey } from "./label-key.mjs";
 import { normalizeStoredItemCode } from "./identification.mjs";
 import { MAX_IMAGE_CHARS, parseImageDataUrl } from "./photos.mjs";
-import { ToolError, bool, checkKeys, day, id, integer, list, text } from "./mcp-args.mjs";
+import { ToolError, amount, bool, checkKeys, dateArg, day, id, integer, list, monthArg, text } from "./mcp-args.mjs";
 import { READ_ONLY, findPerson, loadReceipt } from "./mcp-tools.mjs";
 
 const CHANGES = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false };
@@ -50,6 +50,7 @@ const object = (properties = {}, required = []) => ({
   additionalProperties: false
 });
 const receiptId = { type: "string", description: "From list_receipts." };
+const monthProp = { type: "string", description: "YYYY-MM." };
 const photoProp = {
   type: ["string", "null"],
   description: "The file as a base64 data URL (JPEG, PNG, WebP or PDF, up to about 1.4 MB), or null to take the saved one off."
@@ -88,6 +89,18 @@ function photoArg(value, name) {
     throw new ToolError(`${name} must be a base64 JPEG, PNG, WebP or PDF data URL.`);
   }
   return value;
+}
+
+function rentEntry(entry) {
+  return {
+    rent_id: entry.id,
+    month: `${entry.year}-${String(entry.month).padStart(2, "0")}`,
+    amount: entry.amount,
+    property: entry.propertyName,
+    date: entry.date,
+    has_photo: entry.hasPhoto,
+    ...(entry.bankTransactionId ? { transaction_id: entry.bankTransactionId } : {})
+  };
 }
 
 function shareLink(share) {
@@ -299,4 +312,61 @@ const ITEMS = [
   )
 ];
 
-export const CONTROL_TOOLS = [...RECEIPTS, ...PEOPLE, ...SHARING, ...ITEMS];
+const rentProps = {
+  amount: { type: "number" },
+  property: { type: "string", description: "The property or landlord." },
+  date: { type: "string", description: "The day it was paid, YYYY-MM-DD." },
+  photo_data_url: { ...photoProp, description: `Proof of payment. ${photoProp.description}` }
+};
+
+const EXPENSES = [
+  tool("add_rent", "Log a rent payment", "expenses", "edit", ADDS,
+    "Log a rent payment. There is one per month; change that one with update_rent if the month already has it. An admin account can log it from a bank transaction by passing its id.",
+    object(
+      { month: monthProp, ...rentProps, photo_data_url: { ...rentProps.photo_data_url, type: "string" }, transaction_id: { type: "string", description: "The bank transaction it was paid with, from list_transactions." } },
+      ["month", "amount"]
+    ),
+    async (args, ctx) => {
+      const month = monthArg(args.month, "month", { required: true });
+      const date = dateArg(args.date, "date");
+      if (args.transaction_id !== undefined) ctx.need("bank", "edit");
+      return rentEntry(
+        await ctx.api("POST", "/rent-entries", {
+          year: month.year,
+          month: month.month,
+          amount: amount(args.amount, "amount", { required: true }),
+          propertyName: text(args.property, "property"),
+          ...(date ? { date: day(date) } : {}),
+          ...(args.photo_data_url != null ? { photoDataUrl: photoArg(args.photo_data_url, "photo_data_url") } : {}),
+          ...(args.transaction_id !== undefined ? { bankTransactionId: id(args.transaction_id, "transaction_id") } : {})
+        })
+      );
+    }
+  ),
+  tool("update_rent", "Change a rent payment", "expenses", "edit", CHANGES,
+    "Change a rent payment's amount, property, date or proof of payment. A date in another month moves the payment to that month.",
+    object({ rent_id: { type: "string" }, ...rentProps }, ["rent_id"]),
+    async (args, ctx) => {
+      const rent = id(args.rent_id, "rent_id");
+      const date = dateArg(args.date, "date");
+      const changes = {
+        ...(args.amount !== undefined ? { amount: amount(args.amount, "amount", { required: true }) } : {}),
+        ...(args.property !== undefined ? { propertyName: text(args.property, "property") } : {}),
+        ...(date ? { date: day(date) } : {}),
+        ...(args.photo_data_url !== undefined ? { photoDataUrl: photoArg(args.photo_data_url, "photo_data_url") } : {})
+      };
+      if (Object.keys(changes).length === 0) throw new ToolError("Nothing to change: give amount, property, date or photo_data_url.");
+      return rentEntry(await ctx.api("PATCH", `/rent-entries/${rent}`, changes));
+    }
+  ),
+  tool("delete_rent", "Delete a rent payment", "expenses", "full", DESTROYS,
+    "Delete a rent payment and its proof of payment for good. Confirm with the user first.",
+    object({ rent_id: { type: "string" } }, ["rent_id"]),
+    async (args, ctx) => {
+      await ctx.api("DELETE", `/rent-entries/${id(args.rent_id, "rent_id")}`);
+      return { deleted: true };
+    }
+  )
+];
+
+export const CONTROL_TOOLS = [...RECEIPTS, ...PEOPLE, ...SHARING, ...ITEMS, ...EXPENSES];

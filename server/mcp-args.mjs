@@ -4,6 +4,8 @@
 // the rest of the app (server/mcp-control-tools.mjs). A bad argument comes back
 // as a ToolError the model can read and correct, not as a protocol error.
 
+import { parseMonthParam } from "./month.mjs";
+
 /** A problem with the call that the assistant can fix, shown to it as-is. */
 export class ToolError extends Error {}
 
@@ -97,6 +99,17 @@ export function dateRange(args) {
   if (from && to && from > to) throw new ToolError("from must be on or before to.");
   if (!from && !to) return undefined;
   return { ...(from ? { gte: from } : {}), ...(to ? { lte: to } : {}) };
+}
+
+/** "2026-03" as { year, month, value }, or null when it was not given. */
+export function monthArg(value, name, { required = false } = {}) {
+  if (value === undefined || value === null) {
+    if (required) throw new ToolError(`${name} is required (YYYY-MM).`);
+    return null;
+  }
+  const parsed = typeof value === "string" ? parseMonthParam(value) : null;
+  if (!parsed || parsed.year < 2000 || parsed.year > 2100) throw new ToolError(`${name} must be a month written YYYY-MM.`);
+  return { ...parsed, value };
 }
 
 /** One of a fixed set of words. */
