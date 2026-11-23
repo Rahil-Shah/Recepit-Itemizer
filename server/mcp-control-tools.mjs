@@ -23,7 +23,7 @@ import { SCOPE_FULL } from "./api-tokens.mjs";
 import { codeKey, labelKey, storeKey } from "./label-key.mjs";
 import { normalizeStoredItemCode } from "./identification.mjs";
 import { MAX_IMAGE_CHARS, parseImageDataUrl } from "./photos.mjs";
-import { ToolError, amount, bool, checkKeys, dateArg, day, id, integer, list, monthArg, text } from "./mcp-args.mjs";
+import { ToolError, amount, bool, checkKeys, dateArg, day, fromCents, id, integer, list, monthArg, text, toCents } from "./mcp-args.mjs";
 import { READ_ONLY, findPerson, loadReceipt } from "./mcp-tools.mjs";
 
 const CHANGES = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false };
@@ -320,6 +320,34 @@ const rentProps = {
 };
 
 const EXPENSES = [
+  tool("education_expenses", "Education expenses", "expenses", "view", READ_ONLY,
+    "What the user spent on food and rent, as the app counts it for education (529) expenses: their own share of the food on each receipt, bank transactions flagged as food, and rent payments. For one month, or all time.",
+    object({ month: monthProp }),
+    async (args, ctx) => {
+      const month = monthArg(args.month, "month");
+      const query = month ? `?month=${month.value}` : "";
+      // Food-flagged bank transactions are only counted when the owner lets
+      // assistants see the bank.
+      const bank = ctx.may("bank", "view");
+      const food = await ctx.api("GET", `/receipts/food-summary${query}`, undefined, { isAdmin: ctx.isAdmin && bank });
+      const rent = await ctx.api("GET", `/rent-entries/summary${query}`);
+      const receipts = ctx.may("receipts", "view");
+      const notes = [
+        ...(ctx.isAdmin && !bank ? ["Bank transactions flagged as food are left out: the bank is turned off for assistants."] : []),
+        ...(receipts ? [] : ["The receipts behind the food total are left out: receipts are turned off for assistants."])
+      ];
+      return {
+        month: month?.value ?? "all time",
+        food_total: fromCents(toCents(food.foodTotal)),
+        rent_total: fromCents(toCents(rent.rentTotal)),
+        total: fromCents(toCents(food.foodTotal) + toCents(rent.rentTotal)),
+        ...(notes.length > 0 ? { notes } : {}),
+        ...(receipts ? { food_receipts: food.foodReceipts } : {}),
+        food_transactions: food.foodTransactions,
+        rent: rent.entries.map(rentEntry)
+      };
+    }
+  ),
   tool("get_rent_photo", "See a proof of payment", "expenses", "view", READ_ONLY,
     "The proof of payment saved with a rent payment (has_photo).",
     object({ rent_id: { type: "string" } }, ["rent_id"]),

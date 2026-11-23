@@ -258,6 +258,13 @@ test("expenses: log, change, see and delete rent", async () => {
   assert.equal((await ok(token, "update_rent", { rent_id: rent.rent_id, amount: 1250.5, photo_data_url: null })).amount, 1250.5);
   await refused(token, "update_rent", { rent_id: rent.rent_id }, /Nothing to change/);
 
+  const month = await ok(token, "education_expenses", { month: "2026-10" });
+  assert.equal(month.food_total, 2, "the owner's half of the cheese");
+  assert.equal(month.rent_total, 1250.5);
+  assert.equal(month.total, 1252.5);
+  assert.equal(month.food_receipts.length, 1);
+  assert.equal((await ok(token, "education_expenses", { month: "2026-09" })).total, 0);
+
   assert.deepEqual(await ok(token, "delete_rent", { rent_id: rent.rent_id }), { deleted: true });
   assert.equal(await server.prisma.rentEntry.count({ where: { userId: user.user.id } }), 0);
 });
