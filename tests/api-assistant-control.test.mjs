@@ -242,7 +242,7 @@ test("item names: save, find, forget, and ask Gemini", async () => {
   assert.equal(await server.prisma.itemAlias.count({ where: { userId: user.user.id } }), 1, "looking up saves nothing");
 });
 
-test("expenses: log, change and delete rent", async () => {
+test("expenses: log, change, see and delete rent", async () => {
   const { user, token } = await setup(undefined, { createdAt: "2026-10-12T18:00:00Z" });
   const stranger = await tokenFor(await server.signUp());
   const rent = await ok(token, "add_rent", { month: "2026-10", amount: 1200, property: "Elm St", date: "2026-10-01", photo_data_url: JPEG_DATA_URL });
@@ -252,7 +252,9 @@ test("expenses: log, change and delete rent", async () => {
   await refused(token, "add_rent", { month: "2026-13", amount: 5 }, /month/);
   await refused(token, "add_rent", { month: "2026-09", amount: 5, transaction_id: "t" }, /./);
 
-  assert.ok((await call(stranger, "delete_rent", { rent_id: rent.rent_id })).error);
+  const [photo] = await ok(token, "get_rent_photo", { rent_id: rent.rent_id });
+  assert.equal(photo.type, "image");
+  for (const name of ["get_rent_photo", "delete_rent"]) assert.ok((await call(stranger, name, { rent_id: rent.rent_id })).error, name);
   assert.equal((await ok(token, "update_rent", { rent_id: rent.rent_id, amount: 1250.5, photo_data_url: null })).amount, 1250.5);
   await refused(token, "update_rent", { rent_id: rent.rent_id }, /Nothing to change/);
 

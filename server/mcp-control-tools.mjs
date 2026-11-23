@@ -320,6 +320,14 @@ const rentProps = {
 };
 
 const EXPENSES = [
+  tool("get_rent_photo", "See a proof of payment", "expenses", "view", READ_ONLY,
+    "The proof of payment saved with a rent payment (has_photo).",
+    object({ rent_id: { type: "string" } }, ["rent_id"]),
+    (args, ctx) => {
+      const rent = id(args.rent_id, "rent_id");
+      return photoContent(ctx, `/rent-entries/${rent}/photo`, `receipt-ring://rent/${rent}/photo`);
+    }
+  ),
   tool("add_rent", "Log a rent payment", "expenses", "edit", ADDS,
     "Log a rent payment. There is one per month; change that one with update_rent if the month already has it. An admin account can log it from a bank transaction by passing its id.",
     object(
