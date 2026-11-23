@@ -273,3 +273,12 @@ test("expenses: log, change, see and delete rent, and export", async () => {
   assert.deepEqual(await ok(token, "delete_rent", { rent_id: rent.rent_id }), { deleted: true });
   assert.equal(await server.prisma.rentEntry.count({ where: { userId: user.user.id } }), 0);
 });
+
+test("budget: the owner's own share by month and category", async () => {
+  const { token } = await setup(undefined, { createdAt: "2026-10-12T18:00:00Z" });
+  const { months, bank_transactions_included: bank } = await ok(token, "spending_summary", { month: "2026-11", months: 3 });
+  assert.equal(bank, false);
+  assert.deepEqual(months, [{ month: "2026-10", total: 5, categories: [{ category: "Groceries", amount: 5 }] }]);
+  assert.deepEqual((await ok(token, "spending_summary", { month: "2026-11" })).months, []);
+  await refused(token, "spending_summary", { month: "October" }, /YYYY-MM/);
+});

@@ -24,6 +24,7 @@ import { parseExportPeriod } from "./education-export.mjs";
 import { codeKey, labelKey, storeKey } from "./label-key.mjs";
 import { normalizeStoredItemCode } from "./identification.mjs";
 import { MAX_IMAGE_CHARS, parseImageDataUrl } from "./photos.mjs";
+import { summarizeSpending } from "./spending-summary.mjs";
 import {
   ToolError,
   amount,
@@ -40,7 +41,7 @@ import {
   text,
   toCents
 } from "./mcp-args.mjs";
-import { READ_ONLY, findPerson, loadReceipt } from "./mcp-tools.mjs";
+import { READ_ONLY, findPerson, loadReceipt, normalizeReceipt, receiptSelect, splitOf } from "./mcp-tools.mjs";
 
 const CHANGES = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 const ADDS = { ...CHANGES, idempotentHint: false };
@@ -49,6 +50,7 @@ const DESTROYS = { ...CHANGES, destructiveHint: true };
 const OUTSIDE = { openWorldHint: true };
 
 const MAX_IDENTIFY = 120;
+const MAX_SUMMARY_MONTHS = 24;
 // A serverless response is capped at 4.5 MB, and base64 is sent as it is.
 const MAX_PHOTO_RESPONSE = 4 * 1024 * 1024;
 
@@ -106,6 +108,15 @@ function photoArg(value, name) {
   }
   return value;
 }
+
+/** The month a date falls in, as YYYY-MM. */
+const monthOf = (date) => day(date).slice(0, 7);
+
+function monthBounds({ year, month }, count = 1) {
+  return { gte: new Date(Date.UTC(year, month - count, 1)), lt: new Date(Date.UTC(year, month, 1)) };
+}
+
+const ownTransactions = (ctx) => ({ account: { connection: { userId: ctx.userId } } });
 
 function rentEntry(entry) {
   return {
@@ -432,4 +443,55 @@ const EXPENSES = [
   )
 ];
 
-export const CONTROL_TOOLS = [...RECEIPTS, ...PEOPLE, ...SHARING, ...ITEMS, ...EXPENSES];
+const BUDGET = [
+  tool("spending_summary", "Spending by month", "budget", "view", READ_ONLY,
+    "What the user spent each month by category, as the Budget tab shows it: their own share of each receipt, plus bank spending on an admin account. A receipt attached to a bank transaction is counted once.",
+    object({
+      month: { type: "string", description: "YYYY-MM, the last month to show. This month if left out." },
+      months: { type: "integer", minimum: 1, maximum: MAX_SUMMARY_MONTHS, default: 6, description: "How many months, ending there." }
+    }),
+    async (args, ctx) => {
+      const last = monthArg(args.month, "month") ?? monthArg(monthOf(new Date()), "month");
+      const count = integer(args.months, "months", { min: 1, max: MAX_SUMMARY_MONTHS, fallback: args.month === undefined ? 6 : 1 });
+      const range = monthBounds(last, count);
+      const bank = ctx.isAdmin && ctx.may("bank", "view");
+      const [receipts, attached, transactions] = await Promise.all([
+        ctx.prisma.receipt.findMany({ where: { userId: ctx.userId, createdAt: range }, select: { ...receiptSelect, budgetCategory: true } }),
+        // Looked up for every receipt in range, since the charge for one saved
+        // on the 31st may post in the next month.
+        bank
+          ? ctx.prisma.bankTransaction.findMany({
+              where: { ...ownTransactions(ctx), linkedReceipt: { is: { createdAt: range } } },
+              select: { linkedReceiptId: true }
+            })
+          : [],
+        bank
+          ? ctx.prisma.bankTransaction.findMany({
+              where: { ...ownTransactions(ctx), date: range },
+              select: { date: true, amount: true, category: true, budgetCategory: true, linkedReceiptId: true }
+            })
+          : []
+      ]);
+      const linked = new Set(attached.map((txn) => txn.linkedReceiptId));
+      const months = summarizeSpending(
+        receipts
+          .filter((receipt) => !linked.has(receipt.id))
+          .map((row) => {
+            const receipt = normalizeReceipt(row);
+            const self = receipt.people.find((person) => person.isSelf);
+            const split = self && receipt.lines.some((line) => line.assignments.length > 0);
+            const mine = split ? splitOf(receipt).totals.find((total) => total.personId === self.id)?.finalTotal : receipt.total;
+            return { id: receipt.id, month: monthOf(receipt.createdAt), category: receipt.category, budgetCategory: row.budgetCategory, amount: mine ?? 0 };
+          }),
+        transactions.map((txn) => ({ ...txn, month: monthOf(txn.date), amount: Number(txn.amount) }))
+      );
+      return {
+        months,
+        bank_transactions_included: bank,
+        ...(ctx.isAdmin && !bank ? { note: "Bank spending is left out: the bank is turned off for assistants." } : {})
+      };
+    }
+  )
+];
+
+export const CONTROL_TOOLS = [...RECEIPTS, ...PEOPLE, ...SHARING, ...ITEMS, ...EXPENSES, ...BUDGET];

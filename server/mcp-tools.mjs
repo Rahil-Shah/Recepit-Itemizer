@@ -66,7 +66,7 @@ const TRANSACTION_OPTIONS = { timeout: 20_000, maxWait: 10_000 };
 
 // --- Reading receipts --------------------------------------------------------
 
-const receiptSelect = {
+export const receiptSelect = {
   id: true,
   storeName: true,
   category: true,
@@ -97,7 +97,7 @@ const receiptSelect = {
 };
 
 /** A stored receipt as plain numbers and ids, ready for the split. */
-function normalizeReceipt(receipt) {
+export function normalizeReceipt(receipt) {
   return {
     id: receipt.id,
     storeName: receipt.storeName,
@@ -137,7 +137,7 @@ export async function loadReceipt(ctx, receiptId, client = ctx.prisma) {
   return normalizeReceipt(receipt);
 }
 
-const splitOf = (receipt) => calculateSplit(receipt.people, receipt.lines, receipt.tax ?? 0);
+export const splitOf = (receipt) => calculateSplit(receipt.people, receipt.lines, receipt.tax ?? 0);
 
 function sumOfItems(lines) {
   return fromCents(lines.filter((line) => !line.ignored).reduce((sum, line) => sum + toCents(line.amount), 0));
