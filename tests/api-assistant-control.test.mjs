@@ -242,7 +242,7 @@ test("item names: save, find, forget, and ask Gemini", async () => {
   assert.equal(await server.prisma.itemAlias.count({ where: { userId: user.user.id } }), 1, "looking up saves nothing");
 });
 
-test("expenses: log, change, see and delete rent", async () => {
+test("expenses: log, change, see and delete rent, and export", async () => {
   const { user, token } = await setup(undefined, { createdAt: "2026-10-12T18:00:00Z" });
   const stranger = await tokenFor(await server.signUp());
   const rent = await ok(token, "add_rent", { month: "2026-10", amount: 1200, property: "Elm St", date: "2026-10-01", photo_data_url: JPEG_DATA_URL });
@@ -264,6 +264,11 @@ test("expenses: log, change, see and delete rent", async () => {
   assert.equal(month.total, 1252.5);
   assert.equal(month.food_receipts.length, 1);
   assert.equal((await ok(token, "education_expenses", { month: "2026-09" })).total, 0);
+
+  const { url } = await ok(token, "export_education_expenses", { month: "2026-10", format: "xlsx" });
+  assert.equal((await fetch(url)).status, 401, "the link is no use without being signed in");
+  assert.equal((await user.get(url.slice(server.baseUrl.length), { raw: true })).status, 200);
+  await refused(token, "export_education_expenses", {}, /./);
 
   assert.deepEqual(await ok(token, "delete_rent", { rent_id: rent.rent_id }), { deleted: true });
   assert.equal(await server.prisma.rentEntry.count({ where: { userId: user.user.id } }), 0);

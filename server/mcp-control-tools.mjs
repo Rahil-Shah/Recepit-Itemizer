@@ -20,10 +20,26 @@
 //     signing in to the bank.
 
 import { SCOPE_FULL } from "./api-tokens.mjs";
+import { parseExportPeriod } from "./education-export.mjs";
 import { codeKey, labelKey, storeKey } from "./label-key.mjs";
 import { normalizeStoredItemCode } from "./identification.mjs";
 import { MAX_IMAGE_CHARS, parseImageDataUrl } from "./photos.mjs";
-import { ToolError, amount, bool, checkKeys, dateArg, day, fromCents, id, integer, list, monthArg, text, toCents } from "./mcp-args.mjs";
+import {
+  ToolError,
+  amount,
+  bool,
+  checkKeys,
+  choice,
+  dateArg,
+  day,
+  fromCents,
+  id,
+  integer,
+  list,
+  monthArg,
+  text,
+  toCents
+} from "./mcp-args.mjs";
 import { READ_ONLY, findPerson, loadReceipt } from "./mcp-tools.mjs";
 
 const CHANGES = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false };
@@ -346,6 +362,17 @@ const EXPENSES = [
         food_transactions: food.foodTransactions,
         rent: rent.entries.map(rentEntry)
       };
+    }
+  ),
+  tool("export_education_expenses", "Export education expenses", "expenses", "view", READ_ONLY,
+    "A link that downloads the education expenses for a month or a year as a PDF or spreadsheet, photos included. It only works for the user, in a browser where they are signed in to Receipt Ring, so give it to them to open.",
+    object({ month: monthProp, year: { type: "string", description: "YYYY, instead of a month." }, format: { type: "string", enum: ["pdf", "xlsx"], default: "pdf" } }),
+    async (args, ctx) => {
+      const period = Object.fromEntries(["month", "year"].filter((key) => args[key] !== undefined).map((key) => [key, text(args[key], key, { required: true, max: 10 })]));
+      const { error } = parseExportPeriod(period);
+      if (error) throw new ToolError(error);
+      const query = new URLSearchParams({ ...period, format: choice(args.format, "format", ["pdf", "xlsx"], "pdf") });
+      return { url: `${ctx.origin}/api/education-expenses/export?${query}` };
     }
   ),
   tool("get_rent_photo", "See a proof of payment", "expenses", "view", READ_ONLY,
