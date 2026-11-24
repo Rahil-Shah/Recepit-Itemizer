@@ -595,6 +595,17 @@ const BANK = [
     object(),
     (_args, ctx) => ctx.api("POST", "/plaid/sync"),
     ADMIN
+  ),
+  tool("set_transaction_food", "Flag a transaction as food", "bank", "edit", CHANGES,
+    "Say whether a whole bank transaction counts as food in the education expenses. For part of one, attach its receipt and flag the food items there.",
+    object({ transaction_id: { type: "string" }, is_food: { type: "boolean" } }, ["transaction_id", "is_food"]),
+    async (args, ctx) => {
+      if (args.is_food === undefined) throw new ToolError("is_food is required.");
+      const isFood = bool(args.is_food, "is_food");
+      await ctx.api("PATCH", `/bank-transactions/${id(args.transaction_id, "transaction_id")}/food`, { isFood });
+      return { updated: true, is_food: isFood };
+    },
+    ADMIN
   )
 ];
 
