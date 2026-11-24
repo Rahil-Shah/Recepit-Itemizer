@@ -281,4 +281,5 @@ test("budget: the owner's own share by month and category", async () => {
   assert.deepEqual(months, [{ month: "2026-10", total: 5, categories: [{ category: "Groceries", amount: 5 }] }]);
   assert.deepEqual((await ok(token, "spending_summary", { month: "2026-11" })).months, []);
   await refused(token, "spending_summary", { month: "October" }, /YYYY-MM/);
+  assert.equal((await ok(token, "categorize_month", { month: "2020-01" })).updated, 0);
 });

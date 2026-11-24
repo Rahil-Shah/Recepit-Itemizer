@@ -51,6 +51,7 @@ const OUTSIDE = { openWorldHint: true };
 
 const MAX_IDENTIFY = 120;
 const MAX_SUMMARY_MONTHS = 24;
+const MAX_CATEGORIZE = 400;
 // A serverless response is capped at 4.5 MB, and base64 is sent as it is.
 const MAX_PHOTO_RESPONSE = 4 * 1024 * 1024;
 
@@ -490,6 +491,37 @@ const BUDGET = [
         bank_transactions_included: bank,
         ...(ctx.isAdmin && !bank ? { note: "Bank spending is left out: the bank is turned off for assistants." } : {})
       };
+    }
+  ),
+  tool("categorize_month", "Re-sort a month's budget", "budget", "full", { ...CHANGES, ...OUTSIDE },
+    "Have Gemini sort a month's receipts (and, on an admin account, bank transactions) into budget categories, replacing its earlier guesses. Uses the account's Gemini quota.",
+    object({ month: monthProp }, ["month"]),
+    async (args, ctx) => {
+      const month = monthArg(args.month, "month", { required: true });
+      const range = monthBounds(month);
+      const bank = ctx.isAdmin && ctx.may("bank", "edit");
+      const transactions = bank
+        ? await ctx.prisma.bankTransaction.findMany({
+            where: { ...ownTransactions(ctx), date: range, amount: { lt: 0 } },
+            orderBy: { date: "desc" },
+            take: MAX_CATEGORIZE,
+            select: { id: true }
+          })
+        : [];
+      const receipts = await ctx.prisma.receipt.findMany({
+        // As in the app: a receipt attached to a charge is sorted as the charge.
+        where: { userId: ctx.userId, createdAt: range, ...(bank ? { linkedTransaction: { is: null } } : {}) },
+        orderBy: { createdAt: "desc" },
+        take: MAX_CATEGORIZE - transactions.length,
+        select: { id: true }
+      });
+      if (receipts.length + transactions.length === 0) return { updated: 0, note: "Nothing was saved or spent that month." };
+      const result = await ctx.api("POST", "/budget/categorize", {
+        month: month.value,
+        receiptIds: receipts.map((row) => row.id),
+        transactionIds: transactions.map((row) => row.id)
+      });
+      return { updated: result.updated, receipts: result.receipts, transactions: result.transactions };
     }
   )
 ];
