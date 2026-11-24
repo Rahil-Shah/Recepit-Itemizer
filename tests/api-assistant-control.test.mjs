@@ -11,6 +11,8 @@ const plaid = createFakePlaid();
 const server = await startTestServer({}, { plaid });
 test.after(() => server.close());
 
+const ADMIN_TOOLS = TOOLS.filter((tool) => tool.adminOnly).map((tool) => tool.name);
+
 async function rpc(token, method, params, headers = {}) {
   const response = await fetch(`${server.baseUrl}/api/mcp`, {
     method: "POST",
@@ -95,6 +97,13 @@ test("every tool sits in an area, at a level that area offers", () => {
       assert.equal(tool.annotations.destructiveHint, true, tool.name);
     }
   }
+});
+
+test("an admin's assistant has the bank and admin tools; nobody else's does", async () => {
+  const admin = await server.admin();
+  assert.deepEqual((await toolNames(await tokenFor(admin))).sort(), TOOLS.map((tool) => tool.name).sort());
+  const token = await tokenFor(await server.signUp());
+  for (const name of ADMIN_TOOLS) await refused(token, name, {}, /only available to admin accounts/);
 });
 
 test("permissions start at full, are saved one area at a time, and belong to one account", async () => {
@@ -282,4 +291,18 @@ test("budget: the owner's own share by month and category", async () => {
   assert.deepEqual((await ok(token, "spending_summary", { month: "2026-11" })).months, []);
   await refused(token, "spending_summary", { month: "October" }, /YYYY-MM/);
   assert.equal((await ok(token, "categorize_month", { month: "2020-01" })).updated, 0);
+});
+
+test("bank: list and sync", async () => {
+  const admin = await server.admin();
+  const { token } = await setup(admin, { createdAt: "2026-09-15T18:00:00Z" });
+  await admin.post("/api/plaid/exchange", { publicToken: "pub-1", metadata: { institution: { name: "Chase", institution_id: "ins_1" } } });
+  const txn = (id, amount, name) => ({ transaction_id: id, account_id: "acc-1", date: "2026-09-15", name, amount, personal_finance_category: { primary: "FOOD_AND_DRINK" } });
+  plaid.pages.push({ added: [txn("t1", 10, "CORNER SHOP"), txn("t2", 900, "ELM ST RENT")], modified: [], removed: [], next_cursor: "c1", has_more: false });
+
+  assert.equal((await ok(token, "sync_bank")).imported, 2);
+  const { banks } = await ok(token, "list_banks");
+  assert.equal(banks[0].name, "Chase");
+  const shop = (await ok(token, "list_transactions", { search: "corner" })).transactions[0];
+  assert.equal(shop.amount, -10);
 });

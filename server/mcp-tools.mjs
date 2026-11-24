@@ -519,7 +519,7 @@ async function recomputeTotals(tx, receiptId, tax, extra = {}) {
 
 // --- The tools ---------------------------------------------------------------
 
-const dateProps = {
+export const dateProps = {
   from: { type: "string", description: "Earliest date, YYYY-MM-DD (the day the receipt was saved, UTC)." },
   to: { type: "string", description: "Latest date, YYYY-MM-DD, inclusive." }
 };

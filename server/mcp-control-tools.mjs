@@ -32,6 +32,7 @@ import {
   checkKeys,
   choice,
   dateArg,
+  dateRange,
   day,
   fromCents,
   id,
@@ -41,7 +42,7 @@ import {
   text,
   toCents
 } from "./mcp-args.mjs";
-import { READ_ONLY, findPerson, loadReceipt, normalizeReceipt, receiptSelect, splitOf } from "./mcp-tools.mjs";
+import { READ_ONLY, dateProps, findPerson, loadReceipt, normalizeReceipt, receiptSelect, splitOf } from "./mcp-tools.mjs";
 
 const CHANGES = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 const ADDS = { ...CHANGES, idempotentHint: false };
@@ -49,6 +50,7 @@ const DESTROYS = { ...CHANGES, destructiveHint: true };
 // Reaches out to Gemini, Plaid or the public web.
 const OUTSIDE = { openWorldHint: true };
 
+const MAX_TRANSACTIONS = 200;
 const MAX_IDENTIFY = 120;
 const MAX_SUMMARY_MONTHS = 24;
 const MAX_CATEGORIZE = 400;
@@ -90,6 +92,7 @@ const tool = (name, title, area, level, annotations, description, inputSchema, r
   },
   ...extra
 });
+const ADMIN = { adminOnly: true };
 
 /** A stored photo as something the assistant can look at. */
 async function photoContent(ctx, path, uri) {
@@ -526,4 +529,73 @@ const BUDGET = [
   )
 ];
 
-export const CONTROL_TOOLS = [...RECEIPTS, ...PEOPLE, ...SHARING, ...ITEMS, ...EXPENSES, ...BUDGET];
+const BANK = [
+  tool("list_banks", "List linked banks", "bank", "view", READ_ONLY,
+    "The banks the user linked, with how many accounts and transactions each has. Linking a new one has to be done in the app.",
+    object(),
+    async (_args, ctx) => ({
+      banks: (await ctx.api("GET", "/plaid/connections")).map(({ id: bankId, institutionName, linkedAt, ...counts }) => ({
+        bank_id: bankId,
+        name: institutionName,
+        ...counts,
+        linked_at: linkedAt
+      }))
+    }),
+    ADMIN
+  ),
+  tool("list_transactions", "List bank transactions", "bank", "view", READ_ONLY,
+    "Imported bank transactions, newest first. Money out is negative. linked_receipt_id is the receipt attached to one.",
+    object({
+      ...dateProps,
+      from: { type: "string", description: "Earliest date, YYYY-MM-DD." },
+      search: { type: "string", description: "Part of the description, any case." },
+      linked: { type: "boolean", description: "Only ones with (true) or without (false) a receipt." },
+      limit: { type: "integer", minimum: 1, maximum: MAX_TRANSACTIONS, default: 50 },
+      offset: { type: "integer", minimum: 0, default: 0 }
+    }),
+    async (args, ctx) => {
+      const where = { ...ownTransactions(ctx) };
+      const range = dateRange(args);
+      if (range) where.date = range;
+      const search = text(args.search, "search", { max: 100 });
+      if (search) where.description = { contains: search, mode: "insensitive" };
+      if (args.linked !== undefined) where.linkedReceiptId = bool(args.linked, "linked") ? { not: null } : null;
+      const limit = integer(args.limit, "limit", { min: 1, max: MAX_TRANSACTIONS, fallback: 50 });
+      const offset = integer(args.offset, "offset", { min: 0, max: 100_000, fallback: 0 });
+      const [count, transactions] = await Promise.all([
+        ctx.prisma.bankTransaction.count({ where }),
+        ctx.prisma.bankTransaction.findMany({
+          where,
+          orderBy: [{ date: "desc" }, { id: "desc" }],
+          skip: offset,
+          take: limit,
+          include: { account: { select: { name: true } } }
+        })
+      ]);
+      return {
+        total_matching: count,
+        returned: transactions.length,
+        ...(offset + transactions.length < count ? { next_offset: offset + transactions.length } : {}),
+        transactions: transactions.map((txn) => ({
+          transaction_id: txn.id,
+          date: day(txn.date),
+          description: txn.description,
+          amount: Number(txn.amount),
+          category: txn.budgetCategory ?? txn.category,
+          is_food: txn.isFood,
+          account: txn.account?.name ?? null,
+          linked_receipt_id: txn.linkedReceiptId
+        }))
+      };
+    },
+    ADMIN
+  ),
+  tool("sync_bank", "Import new transactions", "bank", "edit", { ...CHANGES, ...OUTSIDE },
+    "Import new transactions from every linked bank now. Says which banks need to be reconnected in the app.",
+    object(),
+    (_args, ctx) => ctx.api("POST", "/plaid/sync"),
+    ADMIN
+  )
+];
+
+export const CONTROL_TOOLS = [...RECEIPTS, ...PEOPLE, ...SHARING, ...ITEMS, ...EXPENSES, ...BUDGET, ...BANK];
