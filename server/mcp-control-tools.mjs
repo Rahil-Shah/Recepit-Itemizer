@@ -19,6 +19,7 @@
 //   - Linking a new bank. Plaid only does that in a browser, with the owner
 //     signing in to the bank.
 
+import { maxReceiptsPerUser } from "./access.mjs";
 import { SCOPE_FULL } from "./api-tokens.mjs";
 import { parseExportPeriod } from "./education-export.mjs";
 import { codeKey, labelKey, storeKey } from "./label-key.mjs";
@@ -645,4 +646,41 @@ const BANK = [
   )
 ];
 
-export const CONTROL_TOOLS = [...RECEIPTS, ...PEOPLE, ...SHARING, ...ITEMS, ...EXPENSES, ...BUDGET, ...BANK];
+const ACCOUNT = [
+  tool("get_account", "See the account", "account", "view", READ_ONLY,
+    "The user's profile, how many places they are signed in, whether a Gemini key is set, how many receipts they have saved, and the assistants and apps connected to the account.",
+    object(),
+    async (_args, ctx) => {
+      const user = await ctx.api("GET", "/auth/me");
+      const sessions = await ctx.api("GET", "/auth/sessions");
+      const gemini = await ctx.api("GET", "/gemini-config");
+      const tokens = await ctx.api("GET", "/tokens");
+      const apps = await ctx.api("GET", "/connected-apps");
+      const saved = await ctx.prisma.receipt.count({ where: { userId: ctx.userId } });
+      return {
+        email: user.email,
+        name: user.name,
+        is_admin: user.isAdmin,
+        receipts_saved: saved,
+        receipt_limit: user.isAdmin ? null : maxReceiptsPerUser(),
+        signed_in: sessions.sessions.map((session) => ({ since: session.signedInAt, expires_at: session.expiresAt })),
+        gemini: { model: gemini.GEMINI_MODEL, has_own_key: gemini.hasUserKey, has_shared_key: gemini.hasServerKey },
+        assistants: [
+          ...apps.map((app) => ({ assistant_id: app.id, kind: "app", name: app.name, access: app.scopes, last_used_at: app.lastUsedAt })),
+          ...tokens.map((token) => ({ assistant_id: token.id, kind: "token", name: token.name, access: token.scopes, last_used_at: token.lastUsedAt }))
+        ]
+      };
+    }
+  ),
+  tool("update_profile", "Change the display name", "account", "edit", CHANGES,
+    "Change the user's display name. Their email and password cannot be changed here.",
+    object({ name: { type: ["string", "null"], description: "Up to 80 characters, or null to clear it." } }, ["name"]),
+    async (args, ctx) => {
+      if (args.name === undefined) throw new ToolError("name is required (null clears it).");
+      const user = await ctx.api("PATCH", "/auth/profile", { name: text(args.name, "name", { max: 80 }) });
+      return { updated: true, name: user.name };
+    }
+  )
+];
+
+export const CONTROL_TOOLS = [...RECEIPTS, ...PEOPLE, ...SHARING, ...ITEMS, ...EXPENSES, ...BUDGET, ...BANK, ...ACCOUNT];

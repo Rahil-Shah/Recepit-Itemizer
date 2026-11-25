@@ -99,6 +99,22 @@ test("every tool sits in an area, at a level that area offers", () => {
   }
 });
 
+test("a connection is held to the scope it was given", async () => {
+  const user = await server.signUp();
+  const full = await toolNames(await tokenFor(user, "full"));
+  assert.deepEqual(full.sort(), TOOLS.map((tool) => tool.name).filter((name) => !ADMIN_TOOLS.includes(name)).sort());
+
+  const write = await tokenFor(user, "write");
+  const read = await tokenFor(user, "read");
+  assert.ok((await toolNames(write)).includes("update_receipt"));
+  assert.ok(!(await toolNames(write)).includes("delete_receipt"));
+  assert.ok(!(await toolNames(read)).includes("update_receipt"));
+  await refused(write, "get_account", {}, /only approved for reading and correcting receipts.*connect it again/);
+  await refused(read, "get_account", {}, /can only read receipts/);
+
+  assert.equal((await user.post("/api/tokens", { name: "x", expiresInDays: 30, access: "everything" })).status, 400);
+});
+
 test("an admin's assistant has the bank and admin tools; nobody else's does", async () => {
   const admin = await server.admin();
   assert.deepEqual((await toolNames(await tokenFor(admin))).sort(), TOOLS.map((tool) => tool.name).sort());
@@ -332,4 +348,16 @@ test("bank: list, sync, flag, link, log rent, and disconnect", async () => {
 
   await ok(token, "disconnect_bank", { bank_id: banks[0].bank_id });
   assert.equal((await ok(token, "list_transactions")).total_matching, 0);
+});
+
+test("account: profile and assistants", async () => {
+  const { user, token } = await setup();
+  await tokenFor(user, "read");
+  const account = await ok(token, "get_account");
+  assert.equal(account.email, user.user.email);
+  assert.equal(account.receipts_saved, 1);
+  assert.equal(account.assistants.length, 2);
+  assert.ok(!JSON.stringify(account).includes(token.slice(11)));
+
+  assert.equal((await ok(token, "update_profile", { name: "R. S." })).name, "R. S.");
 });
