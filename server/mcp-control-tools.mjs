@@ -590,6 +590,12 @@ const BANK = [
     },
     ADMIN
   ),
+  tool("export_spending", "Export all spending", "bank", "view", READ_ONLY,
+    "A link that downloads every transaction and receipt as a CSV. It only works for the user, in a browser where they are signed in to Receipt Ring, so give it to them to open.",
+    object(),
+    async (_args, ctx) => ({ url: `${ctx.origin}/api/spending/export` }),
+    ADMIN
+  ),
   tool("sync_bank", "Import new transactions", "bank", "edit", { ...CHANGES, ...OUTSIDE },
     "Import new transactions from every linked bank now. Says which banks need to be reconnected in the app.",
     object(),
@@ -625,6 +631,15 @@ const BANK = [
     async (args, ctx) => {
       await ctx.api("DELETE", `/receipts/${id(args.receipt_id, "receipt_id")}/link-transaction`);
       return { unlinked: true };
+    },
+    ADMIN
+  ),
+  tool("disconnect_bank", "Disconnect a bank", "bank", "full", DESTROYS,
+    "Unlink a bank and delete every transaction imported from it, for good. Confirm the bank with the user first.",
+    object({ bank_id: { type: "string", description: "From list_banks." } }, ["bank_id"]),
+    async (args, ctx) => {
+      await ctx.api("DELETE", `/plaid/connections/${id(args.bank_id, "bank_id")}`);
+      return { disconnected: true };
     },
     ADMIN
   )

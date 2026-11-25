@@ -293,7 +293,7 @@ test("budget: the owner's own share by month and category", async () => {
   assert.equal((await ok(token, "categorize_month", { month: "2020-01" })).updated, 0);
 });
 
-test("bank: list, sync, flag, link and log rent", async () => {
+test("bank: list, sync, flag, link, log rent, and disconnect", async () => {
   const admin = await server.admin();
   const { token, receiptId } = await setup(admin, { createdAt: "2026-09-15T18:00:00Z" });
   await admin.post("/api/plaid/exchange", { publicToken: "pub-1", metadata: { institution: { name: "Chase", institution_id: "ins_1" } } });
@@ -328,4 +328,8 @@ test("bank: list, sync, flag, link and log rent", async () => {
   const rent = await ok(token, "add_rent", { month: "2026-09", amount: 900, transaction_id: rentTxn.transaction_id });
   assert.equal(rent.transaction_id, rentTxn.transaction_id);
   await ok(token, "unlink_receipt", { receipt_id: receiptId });
+  assert.match((await ok(token, "export_spending")).url, /\/api\/spending\/export$/);
+
+  await ok(token, "disconnect_bank", { bank_id: banks[0].bank_id });
+  assert.equal((await ok(token, "list_transactions")).total_matching, 0);
 });
