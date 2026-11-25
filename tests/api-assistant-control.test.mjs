@@ -293,9 +293,9 @@ test("budget: the owner's own share by month and category", async () => {
   assert.equal((await ok(token, "categorize_month", { month: "2020-01" })).updated, 0);
 });
 
-test("bank: list, sync and flag", async () => {
+test("bank: list, sync, flag, link and log rent", async () => {
   const admin = await server.admin();
-  const { token } = await setup(admin, { createdAt: "2026-09-15T18:00:00Z" });
+  const { token, receiptId } = await setup(admin, { createdAt: "2026-09-15T18:00:00Z" });
   await admin.post("/api/plaid/exchange", { publicToken: "pub-1", metadata: { institution: { name: "Chase", institution_id: "ins_1" } } });
   const txn = (id, amount, name) => ({ transaction_id: id, account_id: "acc-1", date: "2026-09-15", name, amount, personal_finance_category: { primary: "FOOD_AND_DRINK" } });
   plaid.pages.push({ added: [txn("t1", 10, "CORNER SHOP"), txn("t2", 900, "ELM ST RENT")], modified: [], removed: [], next_cursor: "c1", has_more: false });
@@ -310,4 +310,22 @@ test("bank: list, sync and flag", async () => {
   await ok(token, "set_transaction_food", { transaction_id: rentTxn.transaction_id, is_food: true });
   assert.equal((await ok(token, "education_expenses", { month: "2026-09" })).food_transactions.length, 1);
   await ok(token, "set_transaction_food", { transaction_id: rentTxn.transaction_id, is_food: false });
+
+  await ok(token, "link_receipt", { receipt_id: receiptId, transaction_id: shop.transaction_id });
+  assert.equal((await ok(token, "list_transactions", { linked: true })).transactions[0].linked_receipt_id, receiptId);
+  // The receipt and its charge are one purchase.
+  assert.equal((await ok(token, "spending_summary", { month: "2026-09" })).months[0].total, 910);
+
+  // With the bank off, its figures stay out of the other areas' answers.
+  await permit(admin, { bank: "off" });
+  const summary = await ok(token, "spending_summary", { month: "2026-09" });
+  assert.equal(summary.bank_transactions_included, false);
+  assert.equal(summary.months[0].total, 5);
+  assert.match(summary.note, /turned off/);
+  await refused(token, "add_rent", { month: "2026-09", amount: 900, transaction_id: rentTxn.transaction_id }, /"Bank" to "Off"/);
+  await permit(admin, { bank: "full" });
+
+  const rent = await ok(token, "add_rent", { month: "2026-09", amount: 900, transaction_id: rentTxn.transaction_id });
+  assert.equal(rent.transaction_id, rentTxn.transaction_id);
+  await ok(token, "unlink_receipt", { receipt_id: receiptId });
 });

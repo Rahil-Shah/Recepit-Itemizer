@@ -606,6 +606,27 @@ const BANK = [
       return { updated: true, is_food: isFood };
     },
     ADMIN
+  ),
+  tool("link_receipt", "Attach a receipt to a transaction", "bank", "edit", CHANGES,
+    "Attach a saved receipt to the bank transaction that paid for it, so the purchase is counted once. A receipt goes with one transaction: pass move to take it off the one it is on.",
+    object({ receipt_id: receiptId, transaction_id: { type: "string" }, move: { type: "boolean", default: false } }, ["receipt_id", "transaction_id"]),
+    async (args, ctx) => {
+      const txn = await ctx.api("PATCH", `/receipts/${id(args.receipt_id, "receipt_id")}/link-transaction`, {
+        bankTransactionId: id(args.transaction_id, "transaction_id"),
+        move: bool(args.move, "move")
+      });
+      return { linked: true, transaction: { transaction_id: txn.id, date: txn.date, description: txn.description, amount: txn.amount } };
+    },
+    ADMIN
+  ),
+  tool("unlink_receipt", "Detach a receipt from its transaction", "bank", "edit", CHANGES,
+    "Detach a receipt from its bank transaction. Both stay.",
+    object({ receipt_id: receiptId }, ["receipt_id"]),
+    async (args, ctx) => {
+      await ctx.api("DELETE", `/receipts/${id(args.receipt_id, "receipt_id")}/link-transaction`);
+      return { unlinked: true };
+    },
+    ADMIN
   )
 ];
 
