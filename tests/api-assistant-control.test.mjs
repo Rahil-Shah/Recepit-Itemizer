@@ -350,9 +350,9 @@ test("bank: list, sync, flag, link, log rent, and disconnect", async () => {
   assert.equal((await ok(token, "list_transactions")).total_matching, 0);
 });
 
-test("account: profile and assistants", async () => {
+test("account: profile, sign-ins, assistants and the Gemini key", async () => {
   const { user, token } = await setup();
-  await tokenFor(user, "read");
+  const reader = await tokenFor(user, "read");
   const account = await ok(token, "get_account");
   assert.equal(account.email, user.user.email);
   assert.equal(account.receipts_saved, 1);
@@ -360,4 +360,12 @@ test("account: profile and assistants", async () => {
   assert.ok(!JSON.stringify(account).includes(token.slice(11)));
 
   assert.equal((await ok(token, "update_profile", { name: "R. S." })).name, "R. S.");
+  const gone = account.assistants.find((assistant) => assistant.access.length === 1);
+  await ok(token, "disconnect_assistant", { assistant_id: gone.assistant_id, kind: "token" });
+  assert.equal((await fetch(`${server.baseUrl}/api/mcp`, { method: "POST", headers: { Authorization: `Bearer ${reader}`, "Content-Type": "application/json" }, body: "{}" })).status, 401);
+  assert.equal((await ok(token, "remove_gemini_key")).removed, true);
+
+  assert.equal((await ok(token, "sign_out_everywhere")).signed_out, 1);
+  assert.equal((await user.get("/api/auth/me")).status, 401);
+  await ok(token, "get_account");
 });

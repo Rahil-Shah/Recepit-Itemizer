@@ -680,6 +680,28 @@ const ACCOUNT = [
       const user = await ctx.api("PATCH", "/auth/profile", { name: text(args.name, "name", { max: 80 }) });
       return { updated: true, name: user.name };
     }
+  ),
+  tool("sign_out_everywhere", "Sign out every device", "account", "full", DESTROYS,
+    "Sign the user out of Receipt Ring in every browser and device, including the one they may be using. Connected assistants stay connected. Confirm first.",
+    object(),
+    async (_args, ctx) => ({ signed_out: (await ctx.api("POST", "/auth/sessions/revoke-others")).revoked })
+  ),
+  tool("disconnect_assistant", "Disconnect an assistant", "account", "full", DESTROYS,
+    "Revoke a personal access token or disconnect an app, by the assistant_id and kind from get_account. It may be this very connection, which then stops working. Confirm first.",
+    object({ assistant_id: { type: "string" }, kind: { type: "string", enum: ["app", "token"] } }, ["assistant_id", "kind"]),
+    async (args, ctx) => {
+      const base = choice(args.kind, "kind", ["app", "token"]) === "app" ? "/connected-apps" : "/tokens";
+      await ctx.api("DELETE", `${base}/${id(args.assistant_id, "assistant_id")}`);
+      return { disconnected: true };
+    }
+  ),
+  tool("remove_gemini_key", "Remove the Gemini key", "account", "full", DESTROYS,
+    "Delete the user's own Gemini key. Without one, scanning and identifying items stop working unless the account may use the site's key. A new key has to be entered in Settings.",
+    object(),
+    async (_args, ctx) => {
+      const { hasServerKey } = await ctx.api("DELETE", "/gemini-key");
+      return { removed: true, can_use_the_sites_key: hasServerKey };
+    }
   )
 ];
 
