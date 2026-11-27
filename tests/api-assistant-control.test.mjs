@@ -221,21 +221,31 @@ test("receipts: photos, deleting, and nobody else's", async () => {
   assert.equal(await server.prisma.receipt.count({ where: { id: stranger.receiptId } }), 1);
 });
 
-test("receipts: category and removing items", async () => {
+test("receipts: category, item details and removing items", async () => {
   const { token, receiptId } = await setup();
   const before = await ok(token, "get_receipt", { receipt_id: receiptId });
-  const [, soap] = before.items;
+  const [cheese, soap] = before.items;
   const base = { receipt_id: receiptId, expected_version: before.version };
-  await refused(token, "update_receipt", { ...base, category: "Yachts" }, /category/);
+  for (const [args, pattern] of [
+    [{ line_edits: [{ line_id: cheese.line_id }] }, /changes nothing/],
+    [{ line_edits: [{ line_id: "nope", label: "x" }] }, /nope/],
+    [{ category: "Yachts" }, /category/]
+  ]) {
+    await refused(token, "update_receipt", { ...base, ...args }, pattern);
+  }
 
   const { receipt } = await ok(token, "update_receipt", {
     ...base,
     category: "Dining",
+    line_edits: [{ line_id: cheese.line_id, name: "Shredded Mozzarella", is_food: false }],
     remove_line_ids: [soap.line_id]
   });
   assert.equal(receipt.category, "Dining");
   assert.equal(receipt.items.length, 1);
+  assert.equal(receipt.items[0].name, "Shredded Mozzarella");
   assert.equal(receipt.total, 4);
+  const row = await server.prisma.receiptLine.findFirst({ where: { receiptId } });
+  assert.equal(row.isFood, false);
 });
 
 test("people: add and remove", async () => {

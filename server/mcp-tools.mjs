@@ -27,7 +27,7 @@
 import { ensureSelfPerson } from "./people.mjs";
 import { calculateSplit, personBreakdown, describeSplit } from "./split.mjs";
 import { maxReceiptsPerUser } from "./access.mjs";
-import { normalizeStoredItemCode } from "./identification.mjs";
+import { identificationFields, normalizeStoredItemCode } from "./identification.mjs";
 import { SCOPE_READ, SCOPE_WRITE } from "./api-tokens.mjs";
 import {
   MAX_AMOUNT,
@@ -451,6 +451,29 @@ function newItems(value, name, { required }) {
   });
   if (assignments > MAX_ASSIGNMENTS) throw new ToolError("Too many people across the items.");
   return items;
+}
+
+/** The changes to lines already on a receipt, checked. */
+function lineEdits(value) {
+  const edits = list(value, "line_edits", { max: MAX_LINES }).map((edit, index) => {
+    const where = `line_edits[${index}]`;
+    if (!isPlainObject(edit)) throw new ToolError(`${where} must be an object with line_id and what to change.`);
+    checkKeys(edit, ["line_id", "label", "name", "item_code", "is_food"], where);
+    const data = {};
+    if (edit.label !== undefined) data.label = text(edit.label, `${where}.label`, { required: true });
+    if (edit.name !== undefined) {
+      Object.assign(data, identificationFields({ resolvedName: text(edit.name, `${where}.name`, { required: true }), confidence: 1, source: "user-confirmed" }));
+    }
+    if (edit.item_code !== undefined) {
+      data.itemCode = normalizeStoredItemCode(text(edit.item_code, `${where}.item_code`, { max: 40 }) ?? undefined);
+      if (edit.item_code && !data.itemCode) throw new ToolError(`${where}.item_code must be 1-20 digits.`);
+    }
+    if (edit.is_food !== undefined) data.isFood = bool(edit.is_food, `${where}.is_food`);
+    if (Object.keys(data).length === 0) throw new ToolError(`${where} changes nothing.`);
+    return { lineId: id(edit.line_id, `${where}.line_id`), data };
+  });
+  if (new Set(edits.map((edit) => edit.lineId)).size !== edits.length) throw new ToolError("line_edits names a line twice.");
+  return edits;
 }
 
 /**
@@ -932,7 +955,7 @@ export const RECEIPT_TOOLS = [
     name: "update_receipt",
     title: "Correct a saved receipt",
     description:
-      "Change a saved receipt: item prices, the tax, store name or category; add items that were missed; ignore or restore items so they do not count; or remove items for good. The subtotal and total are recalculated from the items, as the app does, and each person's split follows the new prices. Pass expected_version from get_receipt or compare_receipt; if the receipt changed since, nothing is written and you should read it again. Only call this with changes the user has agreed to.",
+      "Change a saved receipt: item prices, the tax, store name or category; an item's label, name or food flag; add items that were missed; ignore or restore items so they do not count; or remove items for good. The subtotal and total are recalculated from the items, as the app does, and each person's split follows the new prices. Pass expected_version from get_receipt or compare_receipt; if the receipt changed since, nothing is written and you should read it again. Only call this with changes the user has agreed to.",
     scope: SCOPE_WRITE,
     area: "receipts",
     level: "edit",
@@ -955,6 +978,23 @@ export const RECEIPT_TOOLS = [
         tax: { type: "number" },
         store_name: { type: "string" },
         category: { type: "string", enum: CATEGORIES },
+        line_edits: {
+          type: "array",
+          maxItems: MAX_LINES,
+          description: "Changes to items already on the receipt, other than the price. Give only what changes.",
+          items: {
+            type: "object",
+            properties: {
+              line_id: { type: "string" },
+              label: { type: "string", description: "The item as printed." },
+              name: { type: "string", description: "What the item actually is, when the label is shorthand." },
+              item_code: { type: "string" },
+              is_food: { type: "boolean" }
+            },
+            required: ["line_id"],
+            additionalProperties: false
+          }
+        },
         add_lines: {
           type: "array",
           maxItems: MAX_LINES,
@@ -980,7 +1020,7 @@ export const RECEIPT_TOOLS = [
     },
     async run(args, ctx) {
       checkKeys(args, [
-        "receipt_id", "expected_version", "line_prices", "tax", "store_name", "category", "add_lines",
+        "receipt_id", "expected_version", "line_prices", "tax", "store_name", "category", "line_edits", "add_lines",
         "ignore_line_ids", "restore_line_ids", "remove_line_ids"
       ]);
       const receiptId = id(args.receipt_id, "receipt_id");
@@ -998,12 +1038,13 @@ export const RECEIPT_TOOLS = [
       const ignore = list(args.ignore_line_ids, "ignore_line_ids", { max: MAX_LINES }).map((value, index) => id(value, `ignore_line_ids[${index}]`));
       const restore = list(args.restore_line_ids, "restore_line_ids", { max: MAX_LINES }).map((value, index) => id(value, `restore_line_ids[${index}]`));
       const remove = list(args.remove_line_ids, "remove_line_ids", { max: MAX_LINES }).map((value, index) => id(value, `remove_line_ids[${index}]`));
+      const edits = lineEdits(args.line_edits);
       const additions = newItems(args.add_lines, "add_lines", { required: false });
       const category = args.category === undefined ? null : choice(args.category, "category", CATEGORIES);
       const tax = amount(args.tax, "tax");
       const storeName = text(args.store_name, "store_name");
 
-      const changed = new Set(prices.map((entry) => entry.lineId).concat(ignore, restore));
+      const changed = new Set([...prices, ...edits].map((entry) => entry.lineId).concat(ignore, restore));
       const touched = [...changed, ...remove];
       if (new Set(prices.map((entry) => entry.lineId)).size !== prices.length) throw new ToolError("line_prices names a line twice.");
       if (new Set([...ignore, ...restore]).size !== ignore.length + restore.length) {
@@ -1014,7 +1055,7 @@ export const RECEIPT_TOOLS = [
       }
       if (touched.length === 0 && additions.length === 0 && tax === null && storeName === null && category === null) {
         throw new ToolError(
-          "Nothing to change: give line_prices, tax, store_name, category, add_lines, ignore_line_ids, restore_line_ids or remove_line_ids."
+          "Nothing to change: give line_prices, line_edits, tax, store_name, category, add_lines, ignore_line_ids, restore_line_ids or remove_line_ids."
         );
       }
 
@@ -1068,6 +1109,9 @@ export const RECEIPT_TOOLS = [
         if (toIgnore.length > 0) await tx.receiptLine.updateMany({ where: { id: { in: toIgnore }, receiptId }, data: { ignored: true } });
         if (toRestore.length > 0) await tx.receiptLine.updateMany({ where: { id: { in: toRestore }, receiptId }, data: { ignored: false } });
 
+        for (const edit of edits) {
+          await tx.receiptLine.update({ where: { id: edit.lineId }, data: edit.data, select: { id: true } });
+        }
         if (remove.length > 0) await tx.receiptLine.deleteMany({ where: { id: { in: remove }, receiptId } });
 
         const firstSortOrder = before.lines.reduce((max, line) => Math.max(max, line.sortOrder), -1) + 1;
@@ -1090,6 +1134,7 @@ export const RECEIPT_TOOLS = [
         ...(tax !== null && toCents(tax) !== toCents(before.tax ?? 0) ? { tax_change: { old: before.tax, new: tax } } : {}),
         ...(storeName !== null && storeName !== before.storeName ? { store_change: { old: before.storeName, new: storeName } } : {}),
         ...(category !== null && category !== before.category ? { category_change: { old: before.category, new: category } } : {}),
+        edited_items: edits.length,
         added_items: additions.length,
         removed_items: remove.length,
         ignored_items: outcome.ignored.length,
