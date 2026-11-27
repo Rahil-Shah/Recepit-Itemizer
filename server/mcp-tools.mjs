@@ -932,7 +932,7 @@ export const RECEIPT_TOOLS = [
     name: "update_receipt",
     title: "Correct a saved receipt",
     description:
-      "Correct a saved receipt: change item prices, the tax or store name, add items that were missed (optionally split evenly between named people), or ignore/restore items so they do not count. The subtotal and total are recalculated from the items, as the app does, and each person's split follows the new prices. Pass expected_version from get_receipt or compare_receipt; if the receipt changed since, nothing is written and you should read it again. Only call this with changes the user has agreed to.",
+      "Correct a saved receipt: change item prices, the tax, store name or category, add items that were missed (optionally split evenly between named people), or ignore/restore items so they do not count. The subtotal and total are recalculated from the items, as the app does, and each person's split follows the new prices. Pass expected_version from get_receipt or compare_receipt; if the receipt changed since, nothing is written and you should read it again. Only call this with changes the user has agreed to.",
     scope: SCOPE_WRITE,
     area: "receipts",
     level: "edit",
@@ -954,6 +954,7 @@ export const RECEIPT_TOOLS = [
         },
         tax: { type: "number" },
         store_name: { type: "string" },
+        category: { type: "string", enum: CATEGORIES },
         add_lines: {
           type: "array",
           maxItems: MAX_LINES,
@@ -977,7 +978,10 @@ export const RECEIPT_TOOLS = [
       additionalProperties: false
     },
     async run(args, ctx) {
-      checkKeys(args, ["receipt_id", "expected_version", "line_prices", "tax", "store_name", "add_lines", "ignore_line_ids", "restore_line_ids"]);
+      checkKeys(args, [
+        "receipt_id", "expected_version", "line_prices", "tax", "store_name", "category", "add_lines",
+        "ignore_line_ids", "restore_line_ids"
+      ]);
       const receiptId = id(args.receipt_id, "receipt_id");
       const version = typeof args.expected_version === "string" ? new Date(args.expected_version) : null;
       if (!version || Number.isNaN(version.getTime()) || version.toISOString() !== args.expected_version) {
@@ -993,6 +997,7 @@ export const RECEIPT_TOOLS = [
       const ignore = list(args.ignore_line_ids, "ignore_line_ids", { max: MAX_LINES }).map((value, index) => id(value, `ignore_line_ids[${index}]`));
       const restore = list(args.restore_line_ids, "restore_line_ids", { max: MAX_LINES }).map((value, index) => id(value, `restore_line_ids[${index}]`));
       const additions = newItems(args.add_lines, "add_lines", { required: false });
+      const category = args.category === undefined ? null : choice(args.category, "category", CATEGORIES);
       const tax = amount(args.tax, "tax");
       const storeName = text(args.store_name, "store_name");
 
@@ -1001,8 +1006,10 @@ export const RECEIPT_TOOLS = [
       if (new Set([...ignore, ...restore]).size !== ignore.length + restore.length) {
         throw new ToolError("A line cannot be both ignored and restored, or named twice.");
       }
-      if (touched.length === 0 && additions.length === 0 && tax === null && storeName === null) {
-        throw new ToolError("Nothing to change: give line_prices, tax, store_name, add_lines, ignore_line_ids or restore_line_ids.");
+      if (touched.length === 0 && additions.length === 0 && tax === null && storeName === null && category === null) {
+        throw new ToolError(
+          "Nothing to change: give line_prices, tax, store_name, category, add_lines, ignore_line_ids or restore_line_ids."
+        );
       }
 
       const outcome = await ctx.prisma.$transaction(async (tx) => {
@@ -1057,7 +1064,11 @@ export const RECEIPT_TOOLS = [
         const { created } = await insertLines(tx, ctx, receiptId, additions, firstSortOrder);
 
         const nextTax = tax ?? before.tax;
-        await recomputeTotals(tx, receiptId, nextTax, storeName !== null ? { storeName } : {});
+        await recomputeTotals(tx, receiptId, nextTax, {
+          ...(storeName !== null ? { storeName } : {}),
+          // A category picked by hand outranks the budget pass's guess, as in the app.
+          ...(category !== null && category !== before.category ? { category, budgetCategory: null } : {})
+        });
         const after = await loadReceipt(ctx, receiptId, tx);
         return { before, after, changes, warnings, created, ignored: toIgnore, restored: toRestore };
       }, TRANSACTION_OPTIONS);
@@ -1068,6 +1079,7 @@ export const RECEIPT_TOOLS = [
         price_changes: outcome.changes,
         ...(tax !== null && toCents(tax) !== toCents(before.tax ?? 0) ? { tax_change: { old: before.tax, new: tax } } : {}),
         ...(storeName !== null && storeName !== before.storeName ? { store_change: { old: before.storeName, new: storeName } } : {}),
+        ...(category !== null && category !== before.category ? { category_change: { old: before.category, new: category } } : {}),
         added_items: additions.length,
         ignored_items: outcome.ignored.length,
         restored_items: outcome.restored.length,
