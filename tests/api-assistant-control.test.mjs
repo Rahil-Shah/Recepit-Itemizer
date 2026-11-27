@@ -221,19 +221,21 @@ test("receipts: photos, deleting, and nobody else's", async () => {
   assert.equal(await server.prisma.receipt.count({ where: { id: stranger.receiptId } }), 1);
 });
 
-test("receipts: category", async () => {
+test("receipts: category and removing items", async () => {
   const { token, receiptId } = await setup();
   const before = await ok(token, "get_receipt", { receipt_id: receiptId });
+  const [, soap] = before.items;
   const base = { receipt_id: receiptId, expected_version: before.version };
   await refused(token, "update_receipt", { ...base, category: "Yachts" }, /category/);
 
   const { receipt } = await ok(token, "update_receipt", {
     ...base,
-    category: "Dining"
+    category: "Dining",
+    remove_line_ids: [soap.line_id]
   });
   assert.equal(receipt.category, "Dining");
-  assert.equal(receipt.items.length, 2);
-  assert.equal(receipt.total, 10);
+  assert.equal(receipt.items.length, 1);
+  assert.equal(receipt.total, 4);
 });
 
 test("people: add and remove", async () => {

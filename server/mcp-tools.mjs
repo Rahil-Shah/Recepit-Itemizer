@@ -932,7 +932,7 @@ export const RECEIPT_TOOLS = [
     name: "update_receipt",
     title: "Correct a saved receipt",
     description:
-      "Correct a saved receipt: change item prices, the tax, store name or category, add items that were missed (optionally split evenly between named people), or ignore/restore items so they do not count. The subtotal and total are recalculated from the items, as the app does, and each person's split follows the new prices. Pass expected_version from get_receipt or compare_receipt; if the receipt changed since, nothing is written and you should read it again. Only call this with changes the user has agreed to.",
+      "Change a saved receipt: item prices, the tax, store name or category; add items that were missed; ignore or restore items so they do not count; or remove items for good. The subtotal and total are recalculated from the items, as the app does, and each person's split follows the new prices. Pass expected_version from get_receipt or compare_receipt; if the receipt changed since, nothing is written and you should read it again. Only call this with changes the user has agreed to.",
     scope: SCOPE_WRITE,
     area: "receipts",
     level: "edit",
@@ -972,7 +972,8 @@ export const RECEIPT_TOOLS = [
           }
         },
         ignore_line_ids: { type: "array", items: { type: "string" }, description: "Items to stop counting (reversible)." },
-        restore_line_ids: { type: "array", items: { type: "string" }, description: "Ignored items to count again." }
+        restore_line_ids: { type: "array", items: { type: "string" }, description: "Ignored items to count again." },
+        remove_line_ids: { type: "array", items: { type: "string" }, description: "Items to take off the receipt for good. Prefer ignore_line_ids unless the user wants them gone." }
       },
       required: ["receipt_id", "expected_version"],
       additionalProperties: false
@@ -980,7 +981,7 @@ export const RECEIPT_TOOLS = [
     async run(args, ctx) {
       checkKeys(args, [
         "receipt_id", "expected_version", "line_prices", "tax", "store_name", "category", "add_lines",
-        "ignore_line_ids", "restore_line_ids"
+        "ignore_line_ids", "restore_line_ids", "remove_line_ids"
       ]);
       const receiptId = id(args.receipt_id, "receipt_id");
       const version = typeof args.expected_version === "string" ? new Date(args.expected_version) : null;
@@ -996,19 +997,24 @@ export const RECEIPT_TOOLS = [
       });
       const ignore = list(args.ignore_line_ids, "ignore_line_ids", { max: MAX_LINES }).map((value, index) => id(value, `ignore_line_ids[${index}]`));
       const restore = list(args.restore_line_ids, "restore_line_ids", { max: MAX_LINES }).map((value, index) => id(value, `restore_line_ids[${index}]`));
+      const remove = list(args.remove_line_ids, "remove_line_ids", { max: MAX_LINES }).map((value, index) => id(value, `remove_line_ids[${index}]`));
       const additions = newItems(args.add_lines, "add_lines", { required: false });
       const category = args.category === undefined ? null : choice(args.category, "category", CATEGORIES);
       const tax = amount(args.tax, "tax");
       const storeName = text(args.store_name, "store_name");
 
-      const touched = [...prices.map((entry) => entry.lineId), ...ignore, ...restore];
+      const changed = new Set(prices.map((entry) => entry.lineId).concat(ignore, restore));
+      const touched = [...changed, ...remove];
       if (new Set(prices.map((entry) => entry.lineId)).size !== prices.length) throw new ToolError("line_prices names a line twice.");
       if (new Set([...ignore, ...restore]).size !== ignore.length + restore.length) {
         throw new ToolError("A line cannot be both ignored and restored, or named twice.");
       }
+      if (new Set(remove).size !== remove.length || remove.some((lineId) => changed.has(lineId))) {
+        throw new ToolError("A line in remove_line_ids cannot be named twice or changed in the same call.");
+      }
       if (touched.length === 0 && additions.length === 0 && tax === null && storeName === null && category === null) {
         throw new ToolError(
-          "Nothing to change: give line_prices, tax, store_name, category, add_lines, ignore_line_ids or restore_line_ids."
+          "Nothing to change: give line_prices, tax, store_name, category, add_lines, ignore_line_ids, restore_line_ids or remove_line_ids."
         );
       }
 
@@ -1032,7 +1038,9 @@ export const RECEIPT_TOOLS = [
         for (const lineId of touched) {
           if (!lines.has(lineId)) throw new ToolError(`Line ${lineId} is not on this receipt.`);
         }
-        if (before.lines.length + additions.length > MAX_LINES) throw new ToolError(`A receipt can hold at most ${MAX_LINES} items.`);
+        const kept = before.lines.length - remove.length;
+        if (kept + additions.length === 0) throw new ToolError("A receipt needs at least one item. Use delete_receipt to remove the whole receipt.");
+        if (kept + additions.length > MAX_LINES) throw new ToolError(`A receipt can hold at most ${MAX_LINES} items.`);
 
         const changes = [];
         const warnings = [];
@@ -1060,6 +1068,8 @@ export const RECEIPT_TOOLS = [
         if (toIgnore.length > 0) await tx.receiptLine.updateMany({ where: { id: { in: toIgnore }, receiptId }, data: { ignored: true } });
         if (toRestore.length > 0) await tx.receiptLine.updateMany({ where: { id: { in: toRestore }, receiptId }, data: { ignored: false } });
 
+        if (remove.length > 0) await tx.receiptLine.deleteMany({ where: { id: { in: remove }, receiptId } });
+
         const firstSortOrder = before.lines.reduce((max, line) => Math.max(max, line.sortOrder), -1) + 1;
         const { created } = await insertLines(tx, ctx, receiptId, additions, firstSortOrder);
 
@@ -1081,6 +1091,7 @@ export const RECEIPT_TOOLS = [
         ...(storeName !== null && storeName !== before.storeName ? { store_change: { old: before.storeName, new: storeName } } : {}),
         ...(category !== null && category !== before.category ? { category_change: { old: before.category, new: category } } : {}),
         added_items: additions.length,
+        removed_items: remove.length,
         ignored_items: outcome.ignored.length,
         restored_items: outcome.restored.length,
         ...(outcome.created.length > 0 ? { people_added_to_account: outcome.created } : {}),
