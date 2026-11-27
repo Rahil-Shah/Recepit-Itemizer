@@ -139,6 +139,16 @@ function shareLink(share) {
   return { link_id: share.id, can_edit: share.canEdit, expires_at: share.expiresAt, created_at: share.createdAt };
 }
 
+function account(user) {
+  return {
+    account_id: user.id,
+    email: user.email,
+    name: user.name,
+    is_admin: user.isAdmin,
+    ...Object.fromEntries(Object.entries(user).filter(([key]) => !["id", "email", "name", "isAdmin"].includes(key)))
+  };
+}
+
 const RECEIPTS = [
   tool("get_receipt_photo", "See a receipt photo", "receipts", "view", READ_ONLY,
     "The photo saved with a receipt, to look at or check against its items. get_receipt says whether there is one (has_photo).",
@@ -705,4 +715,35 @@ const ACCOUNT = [
   )
 ];
 
-export const CONTROL_TOOLS = [...RECEIPTS, ...PEOPLE, ...SHARING, ...ITEMS, ...EXPENSES, ...BUDGET, ...BANK, ...ACCOUNT];
+const ADMIN_TOOLS = [
+  tool("admin_overview", "Site overview", "admin", "view", READ_ONLY,
+    "Usage across the whole site: accounts, receipts, spend, storage, limits, and the last twelve months.",
+    object(),
+    (_args, ctx) => ctx.api("GET", "/admin/overview"),
+    ADMIN
+  ),
+  tool("admin_list_accounts", "List accounts", "admin", "view", READ_ONLY,
+    "Every account on the site with its usage, optionally only those whose email or name contains something.",
+    object({ search: { type: "string" } }),
+    async (args, ctx) => {
+      const search = text(args.search, "search", { max: 100 })?.toLowerCase();
+      const { users } = await ctx.api("GET", "/admin/users");
+      return { accounts: users.filter((user) => !search || `${user.email} ${user.name ?? ""}`.toLowerCase().includes(search)).map(account) };
+    },
+    ADMIN
+  ),
+  tool("admin_get_account", "See one account", "admin", "view", READ_ONLY,
+    "One account's usage, its receipts by month, and the store, date and total of its latest receipts.",
+    object({ account_id: { type: "string" } }, ["account_id"]),
+    async (args, ctx) => account(await ctx.api("GET", `/admin/users/${id(args.account_id, "account_id")}`)),
+    ADMIN
+  ),
+  tool("admin_sign_out_account", "Sign an account out", "admin", "full", DESTROYS,
+    "Sign someone else's account out everywhere and disconnect every assistant it has. Confirm the account with the user first.",
+    object({ account_id: { type: "string" } }, ["account_id"]),
+    async (args, ctx) => ({ sessions_ended: (await ctx.api("POST", `/admin/users/${id(args.account_id, "account_id")}/sign-out`)).revoked }),
+    ADMIN
+  )
+];
+
+export const CONTROL_TOOLS = [...RECEIPTS, ...PEOPLE, ...SHARING, ...ITEMS, ...EXPENSES, ...BUDGET, ...BANK, ...ACCOUNT, ...ADMIN_TOOLS];

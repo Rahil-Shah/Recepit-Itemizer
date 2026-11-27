@@ -97,6 +97,12 @@ test("every tool sits in an area, at a level that area offers", () => {
       assert.equal(tool.annotations.destructiveHint, true, tool.name);
     }
   }
+  // Every level an area offers is told apart by at least one tool.
+  for (const area of AREAS) {
+    for (const level of area.levels.filter((key) => key !== "off")) {
+      assert.ok(TOOLS.some((tool) => tool.area === area.key && tool.level === level), `${area.key} ${level}`);
+    }
+  }
 });
 
 test("a connection is held to the scope it was given", async () => {
@@ -368,4 +374,17 @@ test("account: profile, sign-ins, assistants and the Gemini key", async () => {
   assert.equal((await ok(token, "sign_out_everywhere")).signed_out, 1);
   assert.equal((await user.get("/api/auth/me")).status, 401);
   await ok(token, "get_account");
+});
+
+test("admin: the overview, accounts, and signing one out", async () => {
+  const admin = await server.admin();
+  const token = await tokenFor(admin);
+  const { user, token: theirs } = await setup();
+  assert.ok(await ok(token, "admin_overview"));
+  const { accounts } = await ok(token, "admin_list_accounts", { search: user.user.email });
+  assert.equal(accounts.length, 1);
+  assert.equal((await ok(token, "admin_get_account", { account_id: accounts[0].account_id })).email, user.user.email);
+  assert.equal((await ok(token, "admin_sign_out_account", { account_id: accounts[0].account_id })).sessions_ended >= 1, true);
+  assert.equal((await user.get("/api/auth/me")).status, 401);
+  assert.equal((await fetch(`${server.baseUrl}/api/mcp`, { method: "POST", headers: { Authorization: `Bearer ${theirs}` } })).status, 401);
 });
