@@ -221,7 +221,7 @@ test("receipts: photos, deleting, and nobody else's", async () => {
   assert.equal(await server.prisma.receipt.count({ where: { id: stranger.receiptId } }), 1);
 });
 
-test("receipts: category, item details and removing items", async () => {
+test("receipts: category, item details, splits and removing items", async () => {
   const { token, receiptId } = await setup();
   const before = await ok(token, "get_receipt", { receipt_id: receiptId });
   const [cheese, soap] = before.items;
@@ -229,6 +229,8 @@ test("receipts: category, item details and removing items", async () => {
   for (const [args, pattern] of [
     [{ line_edits: [{ line_id: cheese.line_id }] }, /changes nothing/],
     [{ line_edits: [{ line_id: "nope", label: "x" }] }, /nope/],
+    [{ line_edits: [{ line_id: cheese.line_id, split: [{ person: "Sam" }, { person: "sam" }] }] }, /twice/],
+    [{ line_edits: [{ line_id: cheese.line_id, split: [{ person: "Sam", mode: "percentage", value: 140 }] }] }, /100/],
     [{ category: "Yachts" }, /category/]
   ]) {
     await refused(token, "update_receipt", { ...base, ...args }, pattern);
@@ -237,13 +239,16 @@ test("receipts: category, item details and removing items", async () => {
   const { receipt } = await ok(token, "update_receipt", {
     ...base,
     category: "Dining",
-    line_edits: [{ line_id: cheese.line_id, name: "Shredded Mozzarella", is_food: false }],
+    line_edits: [
+      { line_id: cheese.line_id, name: "Shredded Mozzarella", is_food: false, split: [{ person: "me", mode: "percentage", value: 75 }, { person: "Sam", mode: "percentage", value: 25 }] }
+    ],
     remove_line_ids: [soap.line_id]
   });
   assert.equal(receipt.category, "Dining");
   assert.equal(receipt.items.length, 1);
   assert.equal(receipt.items[0].name, "Shredded Mozzarella");
   assert.equal(receipt.total, 4);
+  assert.deepEqual(receipt.who_owes_what.map((person) => person.total ?? person.owes ?? person.share).sort(), [1, 3]);
   const row = await server.prisma.receiptLine.findFirst({ where: { receiptId } });
   assert.equal(row.isFood, false);
 });

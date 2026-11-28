@@ -453,12 +453,15 @@ function newItems(value, name, { required }) {
   return items;
 }
 
+const SPLIT_MODES = ["equal", "percentage", "amount"];
+
 /** The changes to lines already on a receipt, checked. */
 function lineEdits(value) {
+  let assignments = 0;
   const edits = list(value, "line_edits", { max: MAX_LINES }).map((edit, index) => {
     const where = `line_edits[${index}]`;
     if (!isPlainObject(edit)) throw new ToolError(`${where} must be an object with line_id and what to change.`);
-    checkKeys(edit, ["line_id", "label", "name", "item_code", "is_food"], where);
+    checkKeys(edit, ["line_id", "label", "name", "item_code", "is_food", "split"], where);
     const data = {};
     if (edit.label !== undefined) data.label = text(edit.label, `${where}.label`, { required: true });
     if (edit.name !== undefined) {
@@ -469,11 +472,80 @@ function lineEdits(value) {
       if (edit.item_code && !data.itemCode) throw new ToolError(`${where}.item_code must be 1-20 digits.`);
     }
     if (edit.is_food !== undefined) data.isFood = bool(edit.is_food, `${where}.is_food`);
-    if (Object.keys(data).length === 0) throw new ToolError(`${where} changes nothing.`);
-    return { lineId: id(edit.line_id, `${where}.line_id`), data };
+
+    let split = null;
+    if (edit.split !== undefined) {
+      split = list(edit.split, `${where}.split`, { max: MAX_PEOPLE_PER_ITEM }).map((share, shareIndex) => {
+        const at = `${where}.split[${shareIndex}]`;
+        if (!isPlainObject(share)) throw new ToolError(`${at} must be an object with a person.`);
+        checkKeys(share, ["person", "mode", "value"], at);
+        const mode = choice(share.mode, `${at}.mode`, SPLIT_MODES, "equal");
+        if (mode === "equal" && share.value !== undefined) throw new ToolError(`${at}.value only goes with percentage or amount.`);
+        const shareValue = mode === "equal" ? 0 : amount(share.value, `${at}.value`, { required: true });
+        if (mode === "percentage" && (shareValue < 0 || shareValue > 100)) throw new ToolError(`${at}.value must be 0 to 100.`);
+        return { person: text(share.person, `${at}.person`, { required: true }), mode, value: shareValue };
+      });
+      if (new Set(split.map((share) => share.person.toLowerCase())).size !== split.length) {
+        throw new ToolError(`${where}.split names someone twice.`);
+      }
+      assignments += split.length;
+    }
+    if (Object.keys(data).length === 0 && split === null) throw new ToolError(`${where} changes nothing.`);
+    return { lineId: id(edit.line_id, `${where}.line_id`), data, split };
   });
   if (new Set(edits.map((edit) => edit.lineId)).size !== edits.length) throw new ToolError("line_edits names a line twice.");
+  if (assignments > MAX_ASSIGNMENTS) throw new ToolError("Too many people across the items.");
   return edits;
+}
+
+/**
+ * Put each edited line's new split in place of its old one. Someone left with
+ * nothing on the receipt by this comes off it, as unticking them in the app does.
+ */
+async function replaceSplits(tx, ctx, receiptId, edits) {
+  const splits = edits.filter((edit) => edit.split !== null);
+  if (splits.length === 0) return { created: [] };
+  const { resolved, created } = await resolvePeople(tx, ctx, splits.flatMap((edit) => edit.split.map((share) => share.person)));
+
+  const before = await tx.person.findMany({
+    where: { receiptId },
+    select: { id: true, accountPersonId: true, _count: { select: { assignments: true } } }
+  });
+  const rows = new Map(before.map((person) => [person.accountPersonId, person.id]));
+  await tx.lineAssignment.deleteMany({ where: { lineId: { in: splits.map((edit) => edit.lineId) } } });
+
+  const data = [];
+  for (const { lineId, split } of splits) {
+    const seen = new Set();
+    for (const share of split) {
+      const person = resolved.get(share.person.toLowerCase());
+      // "me" and the owner's own name are the same person under two names.
+      if (seen.has(person.id)) throw new ToolError(`The split for line ${lineId} names ${person.name} twice.`);
+      seen.add(person.id);
+      if (!rows.has(person.id)) {
+        const row = await tx.person.create({ data: { receiptId, accountPersonId: person.id }, select: { id: true } });
+        rows.set(person.id, row.id);
+      }
+      data.push({ lineId, personId: rows.get(person.id), mode: share.mode, value: share.value });
+    }
+  }
+  if (data.length > 0) await tx.lineAssignment.createMany({ data });
+  const had = before.filter((person) => person._count.assignments > 0).map((person) => person.id);
+  await tx.person.deleteMany({ where: { id: { in: had }, assignments: { none: {} } } });
+  return { created };
+}
+
+/** What is off about a line's split, for the assistant to raise with the user. */
+function splitWarning(line) {
+  const modes = new Set(line.assignments.map((assignment) => assignment.mode));
+  if (line.ignored || modes.size !== 1 || modes.has("equal")) return null;
+  const sum = fromCents(line.assignments.reduce((cents, assignment) => cents + toCents(assignment.value), 0));
+  if (modes.has("percentage")) {
+    return sum === 100 ? null : `"${line.label}" is split by percentages adding up to ${sum}%, not 100%. Change it with line_edits.`;
+  }
+  return sum === line.amount
+    ? null
+    : `"${line.label}" is split by custom amounts adding up to ${sum}, not its price ${line.amount}. Change it with line_edits.`;
 }
 
 /**
@@ -955,7 +1027,7 @@ export const RECEIPT_TOOLS = [
     name: "update_receipt",
     title: "Correct a saved receipt",
     description:
-      "Change a saved receipt: item prices, the tax, store name or category; an item's label, name or food flag; add items that were missed; ignore or restore items so they do not count; or remove items for good. The subtotal and total are recalculated from the items, as the app does, and each person's split follows the new prices. Pass expected_version from get_receipt or compare_receipt; if the receipt changed since, nothing is written and you should read it again. Only call this with changes the user has agreed to.",
+      "Change a saved receipt: item prices, the tax, store name or category; an item's label, name, food flag or who it is split between (evenly, by percentage or by amount); add items that were missed; ignore or restore items so they do not count; or remove items for good. The subtotal and total are recalculated from the items, as the app does, and each person's split follows the new prices. Pass expected_version from get_receipt or compare_receipt; if the receipt changed since, nothing is written and you should read it again. Only call this with changes the user has agreed to.",
     scope: SCOPE_WRITE,
     area: "receipts",
     level: "edit",
@@ -989,7 +1061,21 @@ export const RECEIPT_TOOLS = [
               label: { type: "string", description: "The item as printed." },
               name: { type: "string", description: "What the item actually is, when the label is shorthand." },
               item_code: { type: "string" },
-              is_food: { type: "boolean" }
+              is_food: { type: "boolean" },
+              split: {
+                type: "array",
+                description: "Who the item is for, replacing its whole split. An empty list puts it on nobody.",
+                items: {
+                  type: "object",
+                  properties: {
+                    person: { type: "string", description: "A name, or \"me\"." },
+                    mode: { type: "string", enum: SPLIT_MODES, default: "equal" },
+                    value: { type: "number", description: "The percentage (0-100) or amount, for those modes." }
+                  },
+                  required: ["person"],
+                  additionalProperties: false
+                }
+              }
             },
             required: ["line_id"],
             additionalProperties: false
@@ -1084,22 +1170,12 @@ export const RECEIPT_TOOLS = [
         if (kept + additions.length > MAX_LINES) throw new ToolError(`A receipt can hold at most ${MAX_LINES} items.`);
 
         const changes = [];
-        const warnings = [];
         const byAmount = new Map();
         for (const entry of prices) {
           const line = lines.get(entry.lineId);
           if (toCents(line.amount) === toCents(entry.amount)) continue;
           byAmount.set(entry.amount, [...(byAmount.get(entry.amount) ?? []), entry.lineId]);
           changes.push({ line_id: line.id, label: line.label, old_price: line.amount, new_price: entry.amount });
-          const custom = line.assignments.filter((assignment) => assignment.mode === "amount");
-          if (custom.length > 0) {
-            const customCents = custom.reduce((sum, assignment) => sum + toCents(assignment.value), 0);
-            if (custom.length === line.assignments.length && customCents !== toCents(entry.amount)) {
-              warnings.push(
-                `"${line.label}" is split by custom amounts adding up to ${fromCents(customCents)}, not the new price ${entry.amount}. Adjust the split in the app.`
-              );
-            }
-          }
         }
         for (const [newAmount, ids] of byAmount) {
           await tx.receiptLine.updateMany({ where: { id: { in: ids }, receiptId }, data: { amount: newAmount } });
@@ -1110,8 +1186,9 @@ export const RECEIPT_TOOLS = [
         if (toRestore.length > 0) await tx.receiptLine.updateMany({ where: { id: { in: toRestore }, receiptId }, data: { ignored: false } });
 
         for (const edit of edits) {
-          await tx.receiptLine.update({ where: { id: edit.lineId }, data: edit.data, select: { id: true } });
+          if (Object.keys(edit.data).length > 0) await tx.receiptLine.update({ where: { id: edit.lineId }, data: edit.data, select: { id: true } });
         }
+        const splitPeople = await replaceSplits(tx, ctx, receiptId, edits);
         if (remove.length > 0) await tx.receiptLine.deleteMany({ where: { id: { in: remove }, receiptId } });
 
         const firstSortOrder = before.lines.reduce((max, line) => Math.max(max, line.sortOrder), -1) + 1;
@@ -1124,7 +1201,9 @@ export const RECEIPT_TOOLS = [
           ...(category !== null && category !== before.category ? { category, budgetCategory: null } : {})
         });
         const after = await loadReceipt(ctx, receiptId, tx);
-        return { before, after, changes, warnings, created, ignored: toIgnore, restored: toRestore };
+        const repriced = new Set([...changes.map((change) => change.line_id), ...edits.filter((edit) => edit.split).map((edit) => edit.lineId)]);
+        const warnings = after.lines.filter((line) => repriced.has(line.id)).map(splitWarning).filter(Boolean);
+        return { before, after, changes, warnings, created: [...splitPeople.created, ...created], ignored: toIgnore, restored: toRestore };
       }, TRANSACTION_OPTIONS);
 
       const { before, after } = outcome;

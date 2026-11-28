@@ -660,7 +660,7 @@ test("update_receipt can ignore and restore items, rename the store, and warns a
   });
   assert.equal(first.ignored_items, 1);
   assert.deepEqual(first.store_change, { old: "Cafe", new: "Corner Cafe" });
-  assert.match(first.warnings[0], /custom amounts adding up to 10, not the new price 12/);
+  assert.match(first.warnings[0], /custom amounts adding up to 10, not its price 12/);
   assert.equal(first.receipt.checks.amount_not_assigned_to_anyone, 2);
 
   const second = await ok(token, "update_receipt", {
