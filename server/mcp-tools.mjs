@@ -418,6 +418,7 @@ async function resolvePeople(tx, ctx, names) {
           `Use one of: ${existing.map((person) => person.name).join(", ")}.`
       );
     }
+    ctx.need("people", "edit", `"${name}" is not one of your people yet, and adding them is not allowed`);
     const person = await tx.accountPerson.create({ data: { userId: ctx.userId, name } });
     existing.push(person);
     count += 1;

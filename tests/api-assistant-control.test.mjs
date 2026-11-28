@@ -174,6 +174,35 @@ test("each level hides and refuses the tools above it, at once, on a connection 
   }
 });
 
+test("an area that is off cannot be reached through another", async () => {
+  const { user, token, receiptId } = await setup();
+  const line = (await ok(token, "get_receipt", { receipt_id: receiptId })).items[0];
+
+  // A share link shows the receipt, and an editable one changes it.
+  await permit(user, { receipts: "view" });
+  await ok(token, "create_share_link", { receipt_id: receiptId });
+  await refused(token, "create_share_link", { receipt_id: receiptId, can_edit: true }, /share this receipt that way/);
+  const { links } = await ok(token, "list_share_links", { receipt_id: receiptId });
+  await refused(token, "update_share_link", { receipt_id: receiptId, link_id: links[0].link_id, can_edit: true }, /share this receipt that way/);
+  await permit(user, { receipts: "off" });
+  await refused(token, "create_share_link", { receipt_id: receiptId }, /share this receipt that way/);
+  await refused(token, "identify_items", { receipt_id: receiptId }, /"Receipts" to "Off"/);
+
+  // The food total stays; what was bought does not.
+  const expenses = await ok(token, "education_expenses");
+  assert.equal(expenses.food_total, 2);
+  assert.equal(expenses.food_receipts, undefined);
+  assert.match(expenses.notes[0], /receipts are turned off/);
+
+  // New people cannot be added by splitting an item with them.
+  await permit(user, { receipts: "full", people: "view" });
+  const detail = await ok(token, "get_receipt", { receipt_id: receiptId });
+  const split = (person) => ({ receipt_id: receiptId, expected_version: detail.version, line_edits: [{ line_id: line.line_id, split: [{ person }] }] });
+  await refused(token, "update_receipt", split("Alex"), /"People" to "View only"/);
+  assert.equal((await user.get("/api/people")).body.length, 2);
+  await ok(token, "update_receipt", split("Sam"));
+});
+
 test("no assistant can raise its own access or pose as the site", async () => {
   const { user, token } = await setup();
   const properties = TOOLS.map((tool) => `${tool.name} ${Object.keys(tool.inputSchema.properties ?? {}).join(" ")}`).join("\n");
