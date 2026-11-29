@@ -96,12 +96,12 @@ namespace ReceiptRing.App {
         return;
       }
       const days = Number(this.el<HTMLSelectElement>("apiTokenExpiry").value);
-      const canWrite = this.el<HTMLInputElement>("apiTokenCanWrite").checked;
+      const access = this.el<HTMLSelectElement>("apiTokenAccess").value as Services.AssistantAccess;
       const button = this.el<HTMLButtonElement>("createApiTokenButton");
       UI.setBusy(button, true);
       this.setStatus("");
       try {
-        const created = await this.api.createToken(name, days, canWrite);
+        const created = await this.api.createToken(name, days, access);
         this.el("newApiTokenValue").textContent = created.token;
         this.el("newApiToken").classList.remove("hidden");
         this.renderSnippets(created.token);
@@ -216,6 +216,7 @@ namespace ReceiptRing.App {
     }
 
     private access(scopes: readonly Services.AssistantScope[]): string {
+      if (scopes.includes("account:full")) return "Full control";
       return scopes.includes("receipts:write") ? "Read & correct" : "Read only";
     }
 

@@ -1,5 +1,7 @@
 namespace ReceiptRing.Services {
-  export type AssistantScope = "receipts:read" | "receipts:write";
+  export type AssistantScope = "receipts:read" | "receipts:write" | "account:full";
+  /** What a new token is given; "full" is still held to the account's permissions. */
+  export type AssistantAccess = "read" | "write" | "full";
 
   export interface ApiTokenSummary {
     id: string;
@@ -51,10 +53,10 @@ namespace ReceiptRing.Services {
       return this.send<ApiTokenSummary[]>("/api/tokens");
     }
 
-    createToken(name: string, expiresInDays: number, canWrite: boolean): Promise<CreatedApiToken> {
+    createToken(name: string, expiresInDays: number, access: AssistantAccess): Promise<CreatedApiToken> {
       return this.send<CreatedApiToken>("/api/tokens", {
         method: "POST",
-        body: JSON.stringify({ name, expiresInDays, canWrite })
+        body: JSON.stringify({ name, expiresInDays, access })
       });
     }
 

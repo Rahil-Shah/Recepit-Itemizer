@@ -1200,12 +1200,16 @@
                         <option value="365">1 year</option>
                       </select>
                     </div>
+                    <div class="field">
+                      <label class="field-label" for="apiTokenAccess">Access</label>
+                      <select class="table-select" id="apiTokenAccess">
+                        <option value="full" selected>Full control</option>
+                        <option value="write">Correct receipts</option>
+                        <option value="read">Read receipts only</option>
+                      </select>
+                    </div>
                     <button class="btn btn-primary" id="createApiTokenButton" type="submit">Create token</button>
                   </form>
-                  <label class="checkbox-row">
-                    <input id="apiTokenCanWrite" type="checkbox" form="apiTokenForm" checked />
-                    <span>Allow corrections: fix prices and tax, add missed items, and save new receipts</span>
-                  </label>
                   <p class="settings-status" id="assistantStatus" role="status"></p>
                   <div class="new-token hidden" id="newApiToken" role="region" aria-label="Your new token">
                     <p class="new-token-title">Copy your token now. You won't be able to see it again.</p>
