@@ -1067,6 +1067,7 @@
               <a href="#settingsProfile">Profile</a>
               <a href="#settingsSecurity">Sign-in &amp; security</a>
               <a href="#settingsAssistants">Claude &amp; AI assistants</a>
+              <a href="#settingsAssistantAccess">Assistant permissions</a>
               <a href="#settingsGemini">Gemini</a>
               <a href="#settingsPreferences">Preferences</a>
               <a href="#settingsData">Your data</a>
@@ -1225,6 +1226,25 @@
                   <ul class="assistant-list" id="connectedAppList" aria-label="Connected apps"></ul>
                   <p class="settings-note">
                     Changing your password revokes every token and disconnects every app.
+                  </p>
+                </div>
+              </section>
+
+              <!-- What assistants may do on this account. The rows come from the
+                   server (server/assistant-permissions.mjs) and are drawn by
+                   AssistantPermissionsController. -->
+              <section class="panel settings-card" id="settingsAssistantAccess" aria-labelledby="settingsAssistantAccessTitle">
+                <header class="panel-header"><h2 id="settingsAssistantAccessTitle">Assistant permissions</h2></header>
+                <div class="panel-body">
+                  <p class="settings-copy">
+                    What Claude and any other assistant may do in your account. These are yours alone: everyone with
+                    an account here sets their own. A change applies straight away, to everything you have connected.
+                  </p>
+                  <ul class="permission-list" id="permissionList"></ul>
+                  <p class="settings-status" id="permissionStatus" role="status"></p>
+                  <p class="settings-note">
+                    No assistant can change these permissions, create a token, change your password or delete your
+                    account, whatever is set here.
                   </p>
                 </div>
               </section>

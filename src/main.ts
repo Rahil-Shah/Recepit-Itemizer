@@ -109,11 +109,15 @@ namespace ReceiptRing {
     // admin (the server refuses their routes to anyone else regardless).
     const settings = new App.AccountSettingsController(accountApiService, preferencesService, notificationService);
     settings.start(user);
-    const assistants = new App.AssistantSettingsController(new Services.AssistantApiService(), notificationService);
+    const assistantApiService = new Services.AssistantApiService();
+    const assistants = new App.AssistantSettingsController(assistantApiService, notificationService);
     assistants.start();
+    const assistantPermissions = new App.AssistantPermissionsController(assistantApiService);
+    assistantPermissions.start();
     controller.hooks.onShowSettings = () => {
       settings.show();
       assistants.show();
+      void assistantPermissions.show();
     };
     if (user.isAdmin) {
       const admin = new App.AdminToolsController(
