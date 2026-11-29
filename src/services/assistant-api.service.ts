@@ -2,6 +2,16 @@ namespace ReceiptRing.Services {
   export type AssistantScope = "receipts:read" | "receipts:write" | "account:full";
   /** What a new token is given; "full" is still held to the account's permissions. */
   export type AssistantAccess = "read" | "write" | "full";
+  export type PermissionLevel = "off" | "view" | "edit" | "full";
+
+  /** One area of the app and how far assistants may go in it. */
+  export interface PermissionArea {
+    key: string;
+    label: string;
+    description: string;
+    levels: { key: PermissionLevel; label: string }[];
+    level: PermissionLevel;
+  }
 
   export interface ApiTokenSummary {
     id: string;
@@ -62,6 +72,19 @@ namespace ReceiptRing.Services {
 
     async revokeToken(id: string): Promise<void> {
       await this.send(`/api/tokens/${encodeURIComponent(id)}`, { method: "DELETE" });
+    }
+
+    async permissions(): Promise<PermissionArea[]> {
+      return (await this.send<{ areas: PermissionArea[] }>("/api/assistant-permissions")).areas;
+    }
+
+    /** Change some areas, leaving the rest; every area as it is afterwards. */
+    async changePermissions(permissions: Readonly<Record<string, PermissionLevel>>): Promise<PermissionArea[]> {
+      const saved = await this.send<{ areas: PermissionArea[] }>("/api/assistant-permissions", {
+        method: "PUT",
+        body: JSON.stringify({ permissions })
+      });
+      return saved.areas;
     }
 
     apps(): Promise<ConnectedApp[]> {
