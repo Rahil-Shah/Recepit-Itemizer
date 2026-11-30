@@ -47,6 +47,19 @@ test("every area is listed with what it covers, at full control; a choice is sav
   assert.deepEqual(ui.errors, []);
 });
 
+test("the presets set every area at once", async () => {
+  const admin = await server.admin();
+  const ui = await openPermissions(admin);
+  assert.ok(ui.$("#permission-bank") && ui.$("#permission-admin"));
+  for (const level of ["off", "view", "full"]) {
+    ui.click(`[data-permission-preset="${level}"]`);
+    const done = () => Object.values(shown(ui)).every((value) => value === level) && ui.text("#permissionStatus") === "Saved.";
+    await ui.waitFor(done, { message: level });
+    assert.deepEqual(shown(ui), await saved(admin));
+  }
+  assert.deepEqual(ui.errors, []);
+});
+
 test("a change that cannot be saved goes back to what is in force", async () => {
   const user = await server.signUp();
   const ui = await openPermissions(user);

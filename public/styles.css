@@ -5418,6 +5418,12 @@ pre.copy-value {
   font-size: 13.5px;
 }
 
+.permission-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .permission-list {
   margin: 14px 0 0;
   padding: 0;

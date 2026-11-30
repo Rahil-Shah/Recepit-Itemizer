@@ -26,6 +26,9 @@ namespace ReceiptRing.App {
         const select = (event.target as HTMLElement).closest<HTMLSelectElement>("select[data-area]");
         if (select) void this.save({ [select.dataset.area ?? ""]: select.value as Services.PermissionLevel });
       });
+      this.root.querySelectorAll<HTMLButtonElement>("[data-permission-preset]").forEach((button) => {
+        button.addEventListener("click", () => void this.applyPreset(button));
+      });
     }
 
     /** Called each time Settings opens. */
@@ -36,6 +39,14 @@ namespace ReceiptRing.App {
       } catch (error) {
         this.setStatus(this.reason(error, "Could not load what assistants may do."), true);
       }
+    }
+
+    private async applyPreset(button: HTMLButtonElement): Promise<void> {
+      if (this.areas.length === 0) return;
+      const level = button.dataset.permissionPreset as Services.PermissionLevel;
+      UI.setBusy(button, true);
+      await this.save(Object.fromEntries(this.areas.map((area) => [area.key, level])));
+      UI.setBusy(button, false);
     }
 
     /**
