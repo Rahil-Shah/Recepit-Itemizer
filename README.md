@@ -187,20 +187,48 @@ with the token.
 
 ### What Claude can do
 
-| Tool | Access | What it does |
+| Tool | Level it needs | What it does |
 | --- | --- | --- |
-| `list_receipts` | read | Saved receipts, newest first, filtered by store, dates, total or a person on them |
-| `get_receipt` | read | One receipt: every item, each person's share, who owes what with tax, and whether the items add up to the saved totals |
-| `search_items` | read | Find an item across receipts by name, as printed or as identified, or by item code |
-| `list_people` | read | The people you split with |
-| `person_summary` | read | Everything one person had, with their share and tax, per receipt and in total |
-| `who_owes_what` | read | Totals per person across receipts |
-| `compare_receipt` | read | Pairs the items Claude read off a photo with the saved lines (item code, then label, then a similar label) and reports price differences, missing items and totals. Changes nothing |
-| `update_receipt` | write | Applies the corrections you agree to: prices, tax, store name, added or ignored items. Subtotal and total are recalculated the way the app saves them, and splits follow the new prices |
-| `create_receipt` | write | Saves a receipt that is not there yet, split between named people |
+| **Receipts** | | |
+| `list_receipts` | view | Saved receipts, newest first, filtered by store, dates, total or a person on them |
+| `get_receipt` | view | One receipt: every item, each person's share, who owes what with tax, and whether the items add up to the saved totals |
+| `search_items` | view | Find an item across receipts by name, as printed or as identified, or by item code |
+| `list_people` | view | The people you split with |
+| `person_summary` | view | Everything one person had, with their share and tax, per receipt and in total |
+| `who_owes_what` | view | Totals per person across receipts |
+| `compare_receipt` | view | Pairs the items Claude read off a photo with the saved lines (item code, then label, then a similar label) and reports price differences, missing items and totals. Changes nothing |
+| `update_receipt` | edit | Applies the changes you agree to: prices, tax, store name, category, labels, names, food flags, who each item is split between, and added, ignored or removed items. Subtotal and total are recalculated the way the app saves them |
+| `create_receipt` | edit | Saves a receipt that is not there yet, split between named people |
+| `get_receipt_photo`, `set_receipt_photo` | view, edit | See the saved photo, replace it or take it off |
+| `delete_receipt` | full | Deletes a receipt |
+| **People** | | |
+| `add_person`, `remove_person` | edit, full | The people you split with |
+| **Share links** | | |
+| `list_share_links` | view | A receipt's live public links |
+| `create_share_link`, `update_share_link`, `stop_sharing` | full | Make, change and end them |
+| **Item names** | | |
+| `list_item_names` | view | Names you confirmed for receipt shorthand |
+| `save_item_name`, `forget_item_name`, `identify_items` | full | Save and forget them, and look items up with Gemini |
+| **Rent and education expenses** | | |
+| `education_expenses`, `export_education_expenses`, `get_rent_photo` | view | Food and rent totals, a download link for the PDF or spreadsheet, and proofs of payment |
+| `add_rent`, `update_rent`, `delete_rent` | edit, edit, full | Rent payments |
+| **Budget** | | |
+| `spending_summary` | view | Spending by month and category, the same figures as the Budget tab |
+| `categorize_month` | full | Re-sorts a month with Gemini |
+| **Bank** (admin accounts) | | |
+| `list_banks`, `list_transactions`, `export_spending` | view | Linked banks, transactions, and a download link for the CSV |
+| `sync_bank`, `set_transaction_food`, `link_receipt`, `unlink_receipt` | edit | Import transactions, flag them as food, attach receipts |
+| `disconnect_bank` | full | Unlinks a bank and deletes its transactions |
+| **Account** | | |
+| `get_account` | view | Profile, sign-ins, Gemini status and connected assistants |
+| `update_profile` | edit | Display name |
+| `sign_out_everywhere`, `disconnect_assistant`, `remove_gemini_key` | full | |
+| **Admin tools** (admin accounts) | | |
+| `admin_overview`, `admin_list_accounts`, `admin_get_account` | view | What the Admin page shows |
+| `admin_sign_out_account` | full | Signs an account out |
 
 The account owner is assumed to have paid each receipt, so everyone else's share is what they owe.
-Claude reads the photo itself; the photo is never sent to Receipt Ring.
+When checking a photo you attach, Claude reads it itself; that photo is not sent to Receipt Ring.
 
 ### Security
 
