@@ -380,6 +380,7 @@ function consentPage(res, request, session) {
   pageHeaders(res, nonce, target.origin);
   const who = session.user.name ? `${session.user.name} (${session.user.email})` : session.user.email;
   const scopes = request.scopes.map((scope) => `<li>${escapeHtml(SCOPE_DESCRIPTIONS[scope](isAdmin(session.user.email)))}</li>`).join("");
+  const full = request.scopes.includes(SCOPE_FULL);
   res.send(
     page(
       nonce,
@@ -397,7 +398,11 @@ ${hiddenFields(request)}
 <button type="submit" name="decision" value="allow" class="primary">Allow</button>
 </div>
 </form>
-<p class="fine">You can disconnect it at any time under Settings → Claude &amp; AI assistants. It never sees your password.</p>`
+<p class="fine">${
+        full
+          ? "You choose what it may do, area by area, under Settings → Assistant permissions, and can disconnect it at any time. It never sees your password."
+          : "You can disconnect it at any time under Settings → Claude &amp; AI assistants. It never sees your password or receipt photos."
+      }</p>`
     )
   );
 }
