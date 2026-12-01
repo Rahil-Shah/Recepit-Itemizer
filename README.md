@@ -42,7 +42,7 @@ To use the advanced AI features of Gemini for parsing receipt items, the applica
 - **Smart Categorization**: Categorize receipt items (Dining, Groceries, Travel, etc.) and save defaults for specific items. Receipt category defaults to **Groceries**.
 - **Saved History (Postgres)**: Save a split to a Postgres database and review previous receipts, items, prices, and per-person splits under the **History** tab. Marked something wrong? **Edit in Split** reopens a saved receipt in the Split tab with its assignments, food flags, and item names, and **Save changes** updates it in place — it keeps its photo, its budget month, and any linked bank transaction.
 - **Filter a receipt by person**: Every saved receipt with a split shows a row of names in **History**. Click one to see only what that person bought: each item with their share of it, how it was split (`Split evenly · 3 people`, `Split by % · 40%`, `Custom amount`, `Not split`), their share of the tax and their total. **Everyone** brings the full list back. The amounts come from the same calculator as the Split tab, so they add up to what the split says that person owes.
-- **Connect Claude (MCP)**: add Receipt Ring to Claude as a connector, attach a photo of a receipt, and Claude checks it against the saved copy and corrects the prices you agree to. It also answers questions such as who owes what, what one person had, or what an item cost. See [Connecting Claude](#-connecting-claude-mcp).
+- **Connect Claude (MCP)**: add Receipt Ring to Claude as a connector, attach a photo of a receipt, and Claude checks it against the saved copy and corrects the prices you agree to. It also answers questions such as who owes what, what one person had, or what an item cost, and can do almost anything else you can do in the app: splits, share links, rent, budgets, the bank and the admin tools. Each person sets how far assistants may go, area by area, in their own Settings. See [Connecting Claude](#-connecting-claude-mcp).
 - **Share links**: **Share** on a saved receipt creates a link anyone can open, with or without an account, for as long as you choose (1 minute to 30 days).
   - The page at `/r/<token>` shows the items, totals, who owes what and the same filter by person. It never shows the photo, your email, the bank transaction, or lines you marked ignored.
   - Turn on **Allow editing** and whoever holds the link can also change the store name, items, prices, tax and who is on each item. They can only pick people already on the receipt. Food flags, the category, the photo and any linked bank transaction stay out of reach. If two people edit at once, the second is told to reload rather than overwriting the first.
@@ -101,6 +101,7 @@ backed by a transaction all answer 403 for a non-admin, whatever the page shows.
 - **Claude & AI assistants**: the connection URL and how to add it to Claude, personal access tokens
   for Claude Code and other tools, and the apps connected through OAuth. See
   [Connecting Claude](#-connecting-claude-mcp).
+- **Assistant permissions**: what those assistants may do on this account, area by area.
 - **Gemini**: the personal API key (write-only from the browser) and the model.
 - **Preferences**: the tab the app opens on and the category new receipts start in, kept on the device.
 - **Your data**: the full export (every photo plus a CSV of every transaction).
@@ -229,6 +230,23 @@ with the token.
 
 The account owner is assumed to have paid each receipt, so everyone else's share is what they owe.
 When checking a photo you attach, Claude reads it itself; that photo is not sent to Receipt Ring.
+
+### Choosing what it may do
+
+**Settings → Assistant permissions** lists those areas, each set to *Off*, *View only*, *View and change*
+or *Full control*. The choice belongs to the account, so everyone with an account sets their own, and it
+applies at once to every assistant connected to it. Everything starts at *Full control*. An area that is
+off disappears from Claude's tool list, and a call to one of its tools is refused with the reason.
+
+This sits on top of what the connection was approved for. A connection holds `receipts:read`,
+`receipts:write` or `account:full`, and a tool runs only if both allow it. Everything outside reading and
+correcting receipts needs `account:full`, so an app connected before that scope existed keeps what you
+gave it then: disconnect it and connect it again to give it more.
+
+Some things no setting opens to an assistant: changing your password, deleting the account or saving a
+Gemini key (each would put a secret in a chat), changing these permissions or creating a token (it could
+raise its own access), and linking a new bank (Plaid needs you in a browser). The ZIP exports and the
+database backup are put together in the browser, so they stay in Settings.
 
 ### Security
 
