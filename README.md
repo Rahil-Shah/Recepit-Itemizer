@@ -251,7 +251,7 @@ database backup are put together in the browser, so they stay in Settings.
 ### Security
 
 - **Two ways in, both only for `/api/mcp`.** A personal access token (`rr_pat_…`, expiring after 7 to
-  365 days, read-only or with corrections) or an OAuth access token. Neither opens any other route, and
+  365 days, with the access you pick) or an OAuth access token. Neither opens any other route, and
   a session cookie never opens the MCP endpoint, so a web page cannot drive it with a visitor's session.
   A request from a web page on another origin is refused unless it is listed in `CORS_ORIGINS`.
 - **Only hashes are stored** for tokens, refresh tokens, authorization codes and client secrets. A new
@@ -263,6 +263,11 @@ database backup are put together in the browser, so they stay in Settings.
   presented a second time revokes the whole grant. The consent page names the app, your account and
   the site you will be sent back to, cannot be framed, runs under a nonce-based CSP, and its form is
   tied to your session and the exact request.
+- **Tools run the app's own routes.** Anything beyond receipts goes through the same route the page uses
+  (`server/internal-request.mjs`), as the account the token belongs to, so validation, ownership, the
+  admin check and the limits are the same. A request from the network cannot pass for one of these.
+- **Permissions are checked on every call**, not only when listing tools, and cover side doors: a share
+  link cannot open a receipt the assistant may not see, and totals leave out the bank when it is off.
 - **Edits cannot overwrite each other.** `update_receipt` carries the version Claude read; if the
   receipt changed since (in the app, through a share link, or another chat), nothing is written.
   Everything is scoped to your account in the query itself, so another account's receipt reads as "not
