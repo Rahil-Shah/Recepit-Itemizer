@@ -36,7 +36,9 @@ function normalizeCategory(raw) {
   if (!raw) return "Other";
   const key = raw.trim().toLowerCase();
   if (Object.hasOwn(CATEGORY_ALIASES, key)) return CATEGORY_ALIASES[key];
-  return key.charAt(0).toUpperCase() + key.slice(1);
+  // Bank codes like TRANSFER_OUT read as "Transfer out", as in the Budget tab.
+  const words = key.replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
+  return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 const toCents = (value) => Math.round(Number(value) * 100);
