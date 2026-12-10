@@ -23,3 +23,10 @@ test("IdService produces unique ids", () => {
   const ids = new Set(Array.from({ length: 1000 }, () => service.create()));
   assert.equal(ids.size, 1000);
 });
+
+test("CurrencyFormatService shortens amounts for tight labels", () => {
+  const service = new ReceiptRing.Services.CurrencyFormatService();
+  assert.equal(service.formatCompact(791.54), "$792");
+  assert.equal(service.formatCompact(7804.67), "$7.8K");
+  assert.equal(service.formatCompact(0), "$0");
+});
