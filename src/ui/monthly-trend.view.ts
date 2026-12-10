@@ -39,6 +39,8 @@ namespace ReceiptRing.UI {
       }
 
       container.append(chart);
+      // On a narrow screen the chart scrolls: start at the newest months.
+      container.scrollLeft = container.scrollWidth;
 
       if (hadFocus && selectedBar) {
         selectedBar.focus();
@@ -64,7 +66,8 @@ namespace ReceiptRing.UI {
 
       const value = document.createElement("span");
       value.className = "trend-bar-value";
-      value.textContent = this.currencyFormatService.format(entry.total);
+      value.textContent = this.currencyFormatService.formatCompact(entry.total);
+      value.title = this.currencyFormatService.format(entry.total);
 
       const track = document.createElement("span");
       track.className = "trend-bar-track";
