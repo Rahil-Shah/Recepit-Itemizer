@@ -6,6 +6,11 @@ namespace ReceiptRing.UI {
   const APPEAR_DELAY_MS = 160;
   const LEAVE_MS = 200;
 
+  // Also bundled into the shared-receipt page, which has no motion layer.
+  function allowsMotion(): boolean {
+    return typeof window.matchMedia === "function" && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  }
+
   // The receipt slip and its three printed lines, in the mark's 48-unit box.
   const SLIP_PATH = "M19.5 14h9v17.5l-1.5-1.2-1.5 1.2-1.5-1.2-1.5 1.2-1.5-1.2-1.5 1.2z";
   const LINE_PATHS = ["M21.5 18.5h5", "M21.5 22h5", "M21.5 25.5h3"];
@@ -103,7 +108,14 @@ namespace ReceiptRing.UI {
     } else {
       button.removeAttribute("aria-busy");
       spinner?.remove();
+      // The progress fill runs to the end before it lets go (styles.css,
+      // "button to progress").
+      if (button.classList.contains("was-busy")) {
+        button.classList.add("is-complete");
+        window.setTimeout(() => button.classList.remove("is-complete", "was-busy"), 520);
+      }
     }
+    button.classList.toggle("was-busy", busy || button.classList.contains("is-complete"));
   }
 
   export interface OverlayOptions {
@@ -213,6 +225,11 @@ namespace ReceiptRing.UI {
       }
       entry.overlay.classList.add("is-leaving");
       window.setTimeout(() => entry.overlay.remove(), LEAVE_MS);
+      // What loaded comes up out of the placeholder rather than popping in.
+      if (allowsMotion()) {
+        container.classList.add("is-handoff");
+        window.setTimeout(() => container.classList.remove("is-handoff"), 520);
+      }
     }
   }
 }
