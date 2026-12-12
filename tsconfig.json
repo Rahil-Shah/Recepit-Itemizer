@@ -61,6 +61,7 @@
     "src/ui/category-prompt.view.ts",
     "src/ui/rent-entries.view.ts",
     "src/ui/loading.view.ts",
+    "src/ui/motion.view.ts",
     "src/ui/insights.view.ts",
     "src/ui/admin.view.ts",
     "src/app/settings.controller.ts",
