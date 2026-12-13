@@ -682,7 +682,7 @@ namespace ReceiptRing.UI {
           remove.type = "button";
           remove.textContent = "x";
           remove.setAttribute("aria-label", `Remove ${person.name}`);
-          remove.addEventListener("click", () => handlers.onPersonDelete(person.id));
+          remove.addEventListener("click", () => collapseThen(row, () => handlers.onPersonDelete(person.id)));
           row.append(remove);
         }
 
@@ -797,7 +797,7 @@ namespace ReceiptRing.UI {
     renderHistory(
       container: HTMLElement,
       receipts: readonly Services.SavedReceiptSummary[],
-      onDelete?: (receipt: Services.SavedReceiptSummary) => void,
+      onDelete?: (receipt: Services.SavedReceiptSummary, confirmed?: boolean) => Promise<boolean> | void,
       onLineFood?: (receiptId: string, lineId: string, isFood: boolean) => void,
       onLinkTransaction?: (receipt: Services.SavedReceiptSummary) => void,
       onUnlinkTransaction?: (receipt: Services.SavedReceiptSummary) => void,
@@ -815,7 +815,10 @@ namespace ReceiptRing.UI {
             event.dataTransfer.effectAllowed = "copy";
             event.dataTransfer.setData("text/plain", receipt.id);
           }
+          // Drag lift: the card rises off the list while it is carried.
+          card.classList.add("is-dragging");
         });
+        card.addEventListener("dragend", () => card.classList.remove("is-dragging"));
 
         const summary = document.createElement("summary");
         summary.className = "history-summary";
@@ -1003,7 +1006,18 @@ namespace ReceiptRing.UI {
             deleteButton.type = "button";
             deleteButton.className = "btn btn-danger btn-small";
             deleteButton.textContent = "Delete receipt";
-            deleteButton.addEventListener("click", () => onDelete(receipt));
+            // Press and hold deletes without the dialog (the interaction layer
+            // marks a completed hold with data-held); a plain click or a key
+            // press still asks first.
+            deleteButton.dataset.hold = "";
+            deleteButton.title = "Hold to delete";
+            deleteButton.addEventListener("click", () => {
+              const held = deleteButton.dataset.held === "1";
+              const restore = held ? collapse(card) : () => undefined;
+              void Promise.resolve(onDelete(receipt, held)).then((deleted) => {
+                if (deleted === false) restore();
+              });
+            });
             actions.append(deleteButton);
           }
 
