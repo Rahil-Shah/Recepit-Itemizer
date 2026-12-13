@@ -1661,6 +1661,12 @@ export function createApp({ prisma, plaid }) {
   // A share link is a page anyone can open, whatever the token turns out to be
   // worth. The page itself asks the API (vercel.json does the same on Vercel).
   app.get("/r/:token", (_req, res) => res.sendFile(path.join(publicDir, "shared.html")));
+  // The app's own addresses (one per tab, and the home page for a signed-in
+  // visitor) are all the one page, which reads the path to pick its view.
+  // vercel.json rewrites the same list.
+  for (const page of ["/split", "/history", "/budgets", "/settings", "/admin", "/home"]) {
+    app.get(page, (_req, res) => res.sendFile(path.join(publicDir, "index.html")));
+  }
   app.use(express.static(publicDir, { dotfiles: "ignore", index: "index.html" }));
 
   // Anything else is a page that does not exist. Vercel serves public/404.html
