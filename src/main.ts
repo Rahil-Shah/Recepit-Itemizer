@@ -50,6 +50,8 @@ namespace ReceiptRing {
     new Services.ItemIdentityApiService()
   );
   const elements = new UI.DomRegistryFactory().create();
+  // Motion and the theme toggle: everything in it is optional polish.
+  UI.MotionLayer.install();
   // Any loader written into the page's own markup gets its drawing here.
   UI.mountLoaders(document);
   const categoryPromptView = new UI.CategoryPromptView(categories, elements);
@@ -129,7 +131,14 @@ namespace ReceiptRing {
       admin.start();
       controller.hooks.onShowAdmin = () => void admin.load();
     }
+    appPath = () => controller.currentPath();
+    // Read before start(), which rewrites the address to the opening tab's.
+    const wantsHome = window.location.pathname === "/home";
     controller.start(user);
+    if (wantsHome) {
+      history.replaceState({ view: "landing" }, "", "/home");
+      showLanding(true);
+    }
   };
 
   // Which surface the page shows. The stylesheet hides everything but the
@@ -152,22 +161,29 @@ namespace ReceiptRing {
     }
     window.scrollTo(0, 0);
   };
+  // The home page lives at /home for a signed-in visitor; the app's tabs at
+  // /split, /history, /budgets (see App.TAB_PATHS).
+  let appPath = (): string => App.TAB_PATHS.receipts;
+  let pushedLanding = false;
   const openLanding = (): void => {
     if (document.body.dataset.view === "landing") return;
-    history.pushState({ view: "landing" }, "", "#home");
+    history.pushState({ view: "landing" }, "", "/home");
+    pushedLanding = true;
     showLanding(true);
   };
   const openApp = (): void => {
-    if ((history.state as { view?: string } | null)?.view === "landing") {
+    if (pushedLanding && (history.state as { view?: string } | null)?.view === "landing") {
       history.back();
     } else {
-      history.replaceState(null, "", window.location.pathname + window.location.search);
+      history.replaceState(null, "", appPath());
       showLanding(false);
     }
   };
-  window.addEventListener("popstate", (event) => {
+  // Judged by the path, not the entry's state: following an in-page link
+  // (#faq) on the home page adds an entry with no state of its own.
+  window.addEventListener("popstate", () => {
     if (document.body.dataset.auth !== "user") return;
-    showLanding((event.state as { view?: string } | null)?.view === "landing");
+    showLanding(window.location.pathname === "/home");
   });
   elements.appBrandLink.addEventListener("click", (event) => {
     event.preventDefault();
