@@ -1,100 +1,165 @@
 /* ============================================================
-   Receipt Ring — organic / natural theme
-   Rice paper · moss · clay · raw timber · a whisper of grain
-   Fraunces for headings and figures · Nunito for everything else
+   Receipt Ring — editorial white
+   White paper, near-black ink, hairlines used sparingly, one forest-green
+   accent. Newsreader (light) for display and large figures, Geist for
+   everything else, Geist Mono for receipt text and micro labels.
    ============================================================
 
-   1. Design tokens        the single source of every colour, radius,
-                           shadow and font used below and in landing.css
-   2. Base                 resets, grain overlay, auth-state visibility
+   1. Design tokens        every colour, radius, shadow and font used below
+                           and in landing.css (light, then dark)
+   2. Base                 resets, auth-state visibility
    3. Primitives           buttons, badges, fields, icon buttons
-   4. App shell            floating pill nav, layout, panels
+   4. App shell            top bar, tabs, layout, panels
    5. Split workspace      dropzone, table, batch bar, popovers, summary
    6. History              saved receipt cards
    7. Budgeting            ring, trend, bank, rent, education
    8. Dialogs              modals, auth card, toasts
    9. Motion & responsive
+   10. Interaction layer   odometer, decode, hold, glide, wipe, …
    ============================================================ */
 
 /* ---------------- 1. Design tokens ---------------- */
 :root {
   color-scheme: light;
 
-  /* Palette: forest floor, clay pottery, unbleached paper */
-  --bg: #fdfcf8; /* rice paper */
-  --surface: #fefefa; /* card */
-  --surface-2: #f7f4ee; /* a shade deeper: hover, wells */
-  --well: #f0ebe5; /* stone */
-  --sand: #e6dccd; /* sand / beige */
-  --timber: #ded8cf; /* raw timber */
+  /* Warm paper with white cards on it, so surfaces read as objects. */
+  --bg: #f6f5f0;
+  --surface: #ffffff;
+  --surface-2: #faf9f5; /* hover, wells */
+  --well: #f0eee7;
+  --sand: #e6e3da;
+  --timber: #dedad0;
 
-  --ink: #2c2c24; /* deep loam */
-  --ink-2: #4a4a40; /* bark */
-  --ink-3: #78786c; /* dried grass */
+  --ink: #171a16;
+  --ink-2: #4c5049;
+  --ink-3: #868a80;
 
-  --moss: #5d7052;
-  --moss-deep: #4d5e43;
-  --moss-mist: #f3f4f1; /* text on moss */
-  --clay: #c18c5d;
-  --clay-deep: #a9784d;
-  --clay-ink: #9a6437; /* clay dark enough for small text on paper */
-  --sienna: #a85448;
+  /* The one accent: a deep forest green, with a darker shade for filled
+     feature surfaces and a pale sage for highlights. */
+  --forest: #1f6b47;
+  --forest-ink: #15543a;
+  --forest-deep: #143d2b;
+  --forest-glow: #8fd4ad;
+  --on-forest: #f4f1e8;
+  --signal: #c2410c; /* warnings: dark enough for small text on white */
+  --crimson: #c8261b;
+  --mint: #1f7a52;
 
-  /* Semantic aliases. Components speak in these, not in raw colours. */
-  --accent: var(--moss);
-  --accent-strong: var(--moss-deep);
-  --accent-soft: rgba(93, 112, 82, 0.1);
-  --accent-border: rgba(93, 112, 82, 0.32);
-  --on-accent: var(--moss-mist);
+  /* Older names, kept so every component keeps resolving. Filled "moss"
+     surfaces are now ink; "clay" accents are now the warning tone. */
+  --moss: var(--ink);
+  --moss-deep: #000000;
+  --moss-mist: #ffffff;
+  --clay: var(--signal);
+  --clay-deep: #9a3412;
+  --clay-ink: var(--signal);
+  --sienna: var(--crimson);
 
-  --warm: var(--clay);
-  --warm-ink: var(--clay-ink);
-  --warm-soft: rgba(193, 140, 93, 0.14);
-  --warm-border: rgba(193, 140, 93, 0.4);
+  --accent: var(--forest);
+  --accent-strong: var(--forest-ink);
+  --accent-soft: rgba(31, 107, 71, 0.08);
+  --accent-border: rgba(31, 107, 71, 0.3);
+  --on-accent: #ffffff;
 
-  --red: var(--sienna);
-  --red-soft: rgba(168, 84, 72, 0.12);
-  --red-border: rgba(168, 84, 72, 0.35);
-  --amber: var(--clay-ink);
+  --primary: var(--forest);
+  --on-primary: #ffffff;
+
+  --warm: var(--signal);
+  --warm-ink: var(--signal);
+  --warm-soft: rgba(194, 65, 12, 0.07);
+  --warm-border: rgba(194, 65, 12, 0.28);
+
+  --red: var(--crimson);
+  --red-soft: rgba(200, 38, 27, 0.07);
+  --red-border: rgba(200, 38, 27, 0.3);
+  --amber: var(--signal);
   --amber-soft: var(--warm-soft);
+  --green: var(--mint);
 
-  --border: rgba(222, 216, 207, 0.55);
-  --border-strong: var(--timber);
-  --border-hover: #cfc6b8;
+  --border: #e9e6de;
+  --border-strong: #dad6cc;
+  --border-hover: #c7c2b6;
 
-  /* Shape. No straight lines in nature: even the small radius is generous. */
   --radius-pill: 999px;
-  --radius-sm: 16px;
-  --radius: 24px;
-  --radius-card: 2rem;
-  --radius-card-lg: 3.25rem;
-  --blob-1: 60% 40% 30% 70% / 60% 30% 70% 40%;
-  --blob-2: 30% 70% 70% 30% / 30% 30% 70% 70%;
-  --blob-3: 50% 50% 20% 80% / 25% 80% 20% 75%;
-  --blob-4: 40% 60% 60% 40% / 70% 30% 70% 30%;
+  --radius-sm: 12px;
+  --radius: 16px;
+  --radius-card: 24px;
+  --radius-card-lg: 28px;
+  --blob-1: 24px;
+  --blob-2: 24px;
+  --blob-3: 24px;
+  --blob-4: 24px;
 
-  /* Shadows carry a colour. Never pure black. */
-  --shadow-soft: 0 4px 20px -2px rgba(93, 112, 82, 0.15);
-  --shadow-soft-hover: 0 6px 24px -4px rgba(93, 112, 82, 0.25);
-  --shadow-lift: 0 20px 40px -10px rgba(93, 112, 82, 0.15);
-  --shadow-float: 0 10px 40px -10px rgba(193, 140, 93, 0.2);
-  --shadow-pop: 0 18px 50px -12px rgba(74, 74, 64, 0.28), 0 2px 8px -2px rgba(74, 74, 64, 0.08);
-  --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.6) inset;
+  --shadow-soft: 0 1px 2px rgba(23, 26, 22, 0.04);
+  --shadow-soft-hover: 0 1px 2px rgba(23, 26, 22, 0.05), 0 8px 24px -14px rgba(23, 26, 22, 0.2);
+  --shadow-card: 0 1px 2px rgba(23, 26, 22, 0.035), 0 10px 30px -18px rgba(23, 26, 22, 0.16);
+  --shadow-lift: 0 1px 2px rgba(23, 26, 22, 0.04), 0 14px 36px -14px rgba(23, 26, 22, 0.22);
+  --shadow-float: 0 1px 2px rgba(23, 26, 22, 0.05), 0 18px 44px -16px rgba(23, 26, 22, 0.24);
+  --shadow-pop: 0 0 0 1px rgba(23, 26, 22, 0.05), 0 2px 4px rgba(23, 26, 22, 0.04), 0 22px 52px -18px rgba(23, 26, 22, 0.28);
 
-  --font-display: "Fraunces", "Iowan Old Style", Georgia, "Times New Roman", serif;
-  --font-ui: "Nunito", "Quicksand", ui-rounded, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --font-display: "Newsreader", "Iowan Old Style", Georgia, serif;
+  --font-ui: "Geist", "Helvetica Neue", Arial, system-ui, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
 
-  /* Motion: gentle, eased, never a snap. */
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --dur: 300ms;
-  --dur-slow: 500ms;
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.5, 1);
+  --dur: 220ms;
+  --dur-slow: 420ms;
 
-  --label-tracking: 0.08em;
+  --label-tracking: 0.06em;
 
-  /* Shared layout measurements */
-  --nav-height: 64px;
-  --nav-gap: 12px;
+  --nav-height: 68px;
+  --nav-gap: 0px;
+}
+
+/* Dark: the same page by lamplight. Set on <html> by the theme toggle,
+   which wipes it in from the button (see section 10). */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg: #0e100e;
+  --surface: #161916;
+  --surface-2: #1b1f1b;
+  --well: #20241f;
+  --sand: #2b302a;
+  --timber: #30352f;
+
+  --ink: #eef0e9;
+  --ink-2: #b3b8ad;
+  --ink-3: #7e8478;
+
+  --forest: #6fcf9c;
+  --forest-ink: #8fdcb2;
+  --forest-deep: #12291e;
+  --forest-glow: #8fd4ad;
+  --on-forest: #eef0e9;
+  --signal: #f08a52;
+  --crimson: #ff6b5e;
+  --mint: #5fd39b;
+
+  --moss-deep: #ffffff;
+  --moss-mist: #0e100e;
+  --clay-deep: #f6a77a;
+
+  --accent-soft: rgba(111, 207, 156, 0.1);
+  --accent-border: rgba(111, 207, 156, 0.35);
+  --on-accent: #0e100e;
+  --on-primary: #0e100e;
+  --warm-soft: rgba(240, 138, 82, 0.1);
+  --warm-border: rgba(240, 138, 82, 0.35);
+  --red-soft: rgba(255, 107, 94, 0.1);
+  --red-border: rgba(255, 107, 94, 0.38);
+
+  --border: #262b25;
+  --border-strong: #343a33;
+  --border-hover: #464d44;
+
+  --shadow-soft: none;
+  --shadow-soft-hover: 0 12px 30px -16px rgba(0, 0, 0, 0.7);
+  --shadow-card: 0 0 0 1px rgba(255, 255, 255, 0.015), 0 14px 34px -20px rgba(0, 0, 0, 0.8);
+  --shadow-lift: 0 0 0 1px color-mix(in srgb, var(--surface) 4%, transparent), 0 16px 40px -16px rgba(0, 0, 0, 0.7);
+  --shadow-float: 0 0 0 1px color-mix(in srgb, var(--surface) 5%, transparent), 0 16px 40px -16px rgba(0, 0, 0, 0.7);
+  --shadow-pop: 0 0 0 1px color-mix(in srgb, var(--surface) 7%, transparent), 0 18px 48px -16px rgba(0, 0, 0, 0.8);
 }
 
 /* ---------------- 2. Base ---------------- */
@@ -104,7 +169,8 @@
 
 html {
   scroll-behavior: smooth;
-  scroll-padding-top: calc(var(--nav-height) + var(--nav-gap) * 2);
+  scroll-padding-top: calc(var(--nav-height) + 16px);
+  background: var(--bg);
 }
 
 body {
@@ -113,30 +179,16 @@ body {
   color: var(--ink);
   font-family: var(--font-ui);
   font-size: 15px;
+  font-weight: 400;
   line-height: 1.55;
   background: var(--bg);
+  font-feature-settings: "ss01", "cv11";
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
-  /* Stop iOS inflating text in rotated/narrow layouts, which silently broke
-     the column widths this file is careful about. */
+  /* Stop iOS inflating text in rotated/narrow layouts. */
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
-}
-
-/* Paper grain. A fixed layer over everything, multiplied in at a few percent,
-   so every surface, blob and shadow reads as ink on stock rather than light
-   on glass. pointer-events: none keeps it out of the way of every click. */
-body::after {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: 10000;
-  pointer-events: none;
-  opacity: 0.04;
-  mix-blend-mode: multiply;
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.2 0 0 0 0 0.2 0 0 0 0 0.15 0 0 0 1 0'/></filter><rect width='240' height='240' filter='url(%23g)'/></svg>");
-  background-size: 240px 240px;
 }
 
 button,
@@ -153,29 +205,35 @@ button {
 
 button:disabled {
   cursor: default;
-  opacity: 0.5;
+  opacity: 0.45;
 }
 
 a {
-  color: var(--accent);
+  color: var(--ink);
+  text-decoration-color: var(--border-hover);
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
+  transition: text-decoration-color var(--dur) var(--ease);
+}
+
+a:hover {
+  text-decoration-color: currentColor;
 }
 
 ::selection {
-  background: rgba(193, 140, 93, 0.35);
-  color: var(--ink);
+  background: var(--accent);
+  color: #fff;
 }
 
 :focus-visible {
   outline: 2px solid var(--accent);
-  outline-offset: 3px;
+  outline-offset: 2px;
   border-radius: 6px;
 }
 
 ::-webkit-scrollbar {
-  width: 12px;
-  height: 12px;
+  width: 10px;
+  height: 10px;
 }
 
 ::-webkit-scrollbar-track {
@@ -183,9 +241,9 @@ a {
 }
 
 ::-webkit-scrollbar-thumb {
-  border: 4px solid var(--bg);
+  border: 3px solid var(--bg);
   border-radius: 999px;
-  background: var(--timber);
+  background: var(--border-strong);
 }
 
 .hidden {
@@ -216,15 +274,23 @@ a {
   overflow: hidden;
 }
 
+/* Headings are set light and large, never heavy. Weight is a last resort for
+   hierarchy here: size, colour and space do the work. */
 h1,
 h2,
 h3 {
   margin: 0;
   font-family: var(--font-display);
-  font-weight: 600;
-  font-variation-settings: "SOFT" 60;
-  letter-spacing: -0.01em;
+  font-weight: 400;
+  letter-spacing: -0.015em;
   line-height: 1.15;
+}
+
+/* Figures read best in the mono or tabular sans: every column of money lines
+   up, and nothing wobbles while a total changes. */
+.num,
+[data-num] {
+  font-variant-numeric: tabular-nums;
 }
 
 /* ---- Which surface is showing ----
@@ -256,10 +322,8 @@ body[data-access="regular"] .regular-only {
   border-radius: var(--radius-pill);
   background: var(--warm-soft);
   color: var(--warm-ink);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-size: 12.5px;
+  font-weight: 400;
 }
 
 /* A quiet aside under a panel's contents: a caveat, not a warning. */
@@ -284,9 +348,9 @@ body[data-access="regular"] .regular-only {
 .settings-data h3 {
   margin: 0 0 6px;
   color: var(--moss-deep);
-  font-family: var(--font-display);
+  font-family: var(--font-ui);
   font-size: 15px;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .settings-data p {
@@ -308,9 +372,9 @@ body[data-access="regular"] .regular-only {
 .settings-danger h3 {
   margin: 0 0 6px;
   color: var(--red);
-  font-family: var(--font-display);
+  font-family: var(--font-ui);
   font-size: 15px;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .settings-danger p {
@@ -333,7 +397,7 @@ body[data-access="regular"] .regular-only {
 .btn-danger {
   background: var(--red);
   border-color: var(--red);
-  color: #fdfcf8;
+  color: var(--bg);
 }
 
 .btn-danger:hover:not(:disabled) {
@@ -396,19 +460,23 @@ body:not([data-auth="pending"]) .boot-mark {
 
 /* ---------------- 3. Primitives ---------------- */
 
-/* --- Buttons: pills, every one of them --- */
+/* --- Buttons ---
+   Primary is ink: the one filled thing in a region. Secondary is an outline,
+   ghost is text. No scale on hover -- the magnetic pull and the press are the
+   only movement, and both are small. */
 .btn {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-height: 44px;
-  padding: 0 22px;
-  border: 2px solid transparent;
+  min-height: 40px;
+  padding: 0 18px;
+  border: 1px solid transparent;
   border-radius: var(--radius-pill);
-  font-size: 14.5px;
-  font-weight: 700;
-  letter-spacing: 0.005em;
+  font-size: 14px;
+  font-weight: 450;
+  letter-spacing: -0.005em;
   line-height: 1;
   text-decoration: none;
   white-space: nowrap;
@@ -417,106 +485,98 @@ body:not([data-auth="pending"]) .boot-mark {
     border-color var(--dur) var(--ease),
     color var(--dur) var(--ease),
     box-shadow var(--dur) var(--ease),
-    transform var(--dur) var(--ease);
-}
-
-.btn:hover:not(:disabled) {
-  transform: scale(1.04);
+    transform 260ms var(--ease);
 }
 
 .btn:active:not(:disabled) {
-  transform: scale(0.96);
-  transition-duration: 120ms;
+  transform: scale(0.97);
+  transition-duration: 90ms;
 }
 
 .btn-icon {
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
   flex: none;
+  transition: transform var(--dur) var(--ease);
+}
+
+.btn:hover:not(:disabled) .btn-icon[data-nudge],
+.btn:hover:not(:disabled) > .btn-icon:last-child:not(:first-child) {
+  transform: translateX(3px);
 }
 
 .btn-primary {
-  background: var(--moss);
-  border-color: var(--moss);
-  color: var(--on-accent);
-  box-shadow: var(--shadow-soft);
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: var(--moss-deep);
-  border-color: var(--moss-deep);
-  box-shadow: var(--shadow-soft-hover);
+  background: color-mix(in srgb, var(--primary) 84%, var(--bg));
+  border-color: color-mix(in srgb, var(--primary) 84%, var(--bg));
 }
 
-/* The quiet workhorse: a river stone. Used for every neutral action. */
 .btn-secondary {
-  background: var(--well);
-  border-color: var(--border);
-  color: var(--ink-2);
-}
-
-.btn-secondary:hover:not(:disabled) {
-  background: var(--sand);
-  border-color: rgba(193, 140, 93, 0.35);
+  background: var(--surface);
+  border-color: var(--border-strong);
   color: var(--ink);
 }
 
-/* Terracotta outline: the invitation that isn't the main one. */
+.btn-secondary:hover:not(:disabled) {
+  background: var(--surface-2);
+  border-color: var(--border-hover);
+}
+
 .btn-outline {
   background: transparent;
-  border-color: var(--clay);
-  color: var(--clay-ink);
+  border-color: var(--border-strong);
+  color: var(--ink);
 }
 
 .btn-outline:hover:not(:disabled) {
-  background: var(--warm-soft);
-  color: var(--clay-deep);
+  border-color: var(--ink);
 }
 
 .btn-ghost {
   background: transparent;
-  color: var(--moss);
+  color: var(--ink-2);
 }
 
 .btn-ghost:hover:not(:disabled) {
-  background: var(--accent-soft);
-  color: var(--moss-deep);
+  background: var(--surface-2);
+  color: var(--ink);
 }
 
-/* Ghost on a moss surface (the final call to action). */
+/* On an ink surface (the closing call to action). */
 .btn-ghost-light {
   background: transparent;
-  border-color: rgba(243, 244, 241, 0.35);
-  color: var(--moss-mist);
+  border-color: color-mix(in srgb, var(--bg) 30%, transparent);
+  color: var(--bg);
 }
 
 .btn-ghost-light:hover:not(:disabled) {
-  background: rgba(243, 244, 241, 0.12);
-  border-color: rgba(243, 244, 241, 0.6);
+  border-color: var(--bg);
 }
 
-/* Sand-filled primary for dark surfaces. */
 .btn-sand {
-  background: var(--sand);
-  border-color: var(--sand);
+  background: var(--bg);
+  border-color: var(--bg);
   color: var(--ink);
-  box-shadow: 0 6px 24px -6px rgba(44, 44, 36, 0.35);
 }
 
 .btn-sand:hover:not(:disabled) {
-  background: #efe7da;
-  border-color: #efe7da;
+  background: color-mix(in srgb, var(--bg) 88%, var(--ink));
 }
 
 .btn-danger {
   background: transparent;
   border-color: var(--red-border);
-  color: var(--sienna);
+  color: var(--red);
 }
 
 .btn-danger:hover:not(:disabled) {
   background: var(--red-soft);
-  border-color: var(--sienna);
+  border-color: var(--red);
 }
 
 .btn-block {
@@ -524,37 +584,38 @@ body:not([data-auth="pending"]) .boot-mark {
 }
 
 .btn-small {
-  min-height: 38px;
-  padding: 0 16px;
-  font-size: 13.5px;
+  min-height: 32px;
+  padding: 0 13px;
+  font-size: 13px;
 }
 
 .btn-lg {
   min-height: 56px;
-  padding: 0 32px;
-  font-size: 16.5px;
+  padding: 0 30px;
+  font-size: 16px;
 }
 
 /* --- Badges --- */
 .badge {
   display: inline-flex;
   align-items: center;
-  min-height: 28px;
-  padding: 0 12px;
+  min-height: 24px;
+  padding: 0 9px;
   border: 1px solid var(--border);
   border-radius: var(--radius-pill);
-  background: var(--well);
+  background: var(--surface);
   color: var(--ink-2);
-  font-size: 12.5px;
-  font-weight: 700;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 400;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 
 .badge-total {
-  border-color: var(--accent-border);
-  background: var(--accent-soft);
-  color: var(--moss);
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--bg);
 }
 
 .badge.is-warning {
@@ -576,20 +637,17 @@ body:not([data-auth="pending"]) .boot-mark {
 .field-label {
   display: block;
   margin-bottom: 7px;
-  padding-left: 4px;
   color: var(--ink-3);
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: var(--label-tracking);
-  text-transform: uppercase;
+  font-size: 12.5px;
+  font-weight: 450;
 }
 
 textarea,
 .table-input,
 .table-select {
   width: 100%;
-  border: 1px solid var(--timber);
-  background: rgba(255, 255, 255, 0.5);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
   color: var(--ink);
   outline: none;
   transition:
@@ -601,8 +659,8 @@ textarea,
 textarea {
   resize: vertical;
   min-height: 150px;
-  padding: 14px 18px;
-  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  border-radius: var(--radius);
   line-height: 1.55;
   font-family: var(--font-mono);
   font-size: 12.5px;
@@ -610,10 +668,10 @@ textarea {
 
 .table-input,
 .table-select {
-  min-height: 44px;
-  padding: 0 18px;
-  border-radius: var(--radius-pill);
-  font-size: 14.5px;
+  min-height: 40px;
+  padding: 0 13px;
+  border-radius: var(--radius-sm);
+  font-size: 14px;
 }
 
 textarea::placeholder,
@@ -622,23 +680,26 @@ input::placeholder {
   opacity: 1;
 }
 
+textarea:hover,
+.table-input:hover,
+.table-select:hover {
+  border-color: var(--border-hover);
+}
+
 textarea:focus,
 .table-input:focus,
 .table-select:focus {
-  border-color: var(--moss);
-  background: rgba(255, 255, 255, 0.8);
-  box-shadow:
-    0 0 0 2px var(--bg),
-    0 0 0 4px rgba(93, 112, 82, 0.3);
+  border-color: var(--ink);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ink) 8%, transparent);
 }
 
 .table-select {
   appearance: none;
   cursor: pointer;
-  padding-right: 40px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6' fill='none' stroke='%2378786c' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  padding-right: 36px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6' fill='none' stroke='%238a8a84' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
-  background-position: right 16px center;
+  background-position: right 12px center;
 }
 
 input[type="number"] {
@@ -646,8 +707,8 @@ input[type="number"] {
 }
 
 input[type="file"].table-input {
-  padding-top: 9px;
-  padding-bottom: 9px;
+  padding-top: 8px;
+  padding-bottom: 8px;
   line-height: 1.3;
 }
 
@@ -656,54 +717,51 @@ input[type="date"].table-input {
 }
 
 .field-note {
-  margin: 6px 0 0 4px;
+  margin: 6px 0 0;
   color: var(--ink-3);
   font-size: 12.5px;
-  line-height: 1.4;
+  line-height: 1.45;
 }
 
 .button-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 8px;
   margin-top: 18px;
 }
 
-/* Grows into the row but is allowed to give way on a narrow panel: a fixed
-   floor pushed this row wider than the card holding it on a phone. */
+/* Grows into the row but is allowed to give way on a narrow panel. */
 .button-row .btn-primary {
   flex: 1 1 150px;
   min-width: 0;
 }
 
-/* --- Icon button: a round pebble --- */
+/* --- Icon button --- */
 .icon-button {
   display: inline-grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: 30px;
+  height: 30px;
   padding: 0;
   border: 1px solid transparent;
   border-radius: 50%;
   background: transparent;
   color: var(--ink-3);
-  font-size: 16px;
+  font-size: 15px;
   line-height: 1;
   transition:
     background var(--dur) var(--ease),
-    color var(--dur) var(--ease),
-    transform var(--dur) var(--ease);
+    color var(--dur) var(--ease);
 }
 
 .icon-button svg {
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
 }
 
 .icon-button:hover {
   background: var(--red-soft);
-  color: var(--sienna);
-  transform: scale(1.08);
+  color: var(--red);
 }
 
 /* --- Loader: the ring, turning round a receipt being printed ---
@@ -738,7 +796,7 @@ input[type="date"].table-input {
 }
 
 .loader-arc {
-  stroke: var(--clay);
+  stroke: var(--accent);
   stroke-linecap: round;
   stroke-dasharray: 6 94;
   transform-origin: 24px 24px;
@@ -774,9 +832,9 @@ input[type="date"].table-input {
 }
 
 .loader-label {
-  color: var(--ink-2);
+  color: var(--ink);
   font-size: 13.5px;
-  font-weight: 700;
+  font-weight: 450;
 }
 
 .loader-hint {
@@ -858,7 +916,7 @@ input[type="date"].table-input {
   place-items: center;
   padding: 24px;
   border-radius: inherit;
-  background: rgba(254, 254, 250, 0.8);
+  background: color-mix(in srgb, var(--surface) 80%, transparent);
   -webkit-backdrop-filter: blur(2px);
   backdrop-filter: blur(2px);
   animation: fade 240ms var(--ease) 160ms both;
@@ -877,7 +935,7 @@ input[type="date"].table-input {
   z-index: 25;
   padding: calc(var(--nav-height) + var(--nav-gap) * 2) 16px 16px;
   border-radius: 0;
-  background: rgba(253, 252, 248, 0.38);
+  background: color-mix(in srgb, var(--surface) 38%, transparent);
   -webkit-backdrop-filter: blur(5px) saturate(0.94);
   backdrop-filter: blur(5px) saturate(0.94);
 }
@@ -887,7 +945,7 @@ input[type="date"].table-input {
   padding: 30px 40px 26px;
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
-  background: rgba(254, 254, 250, 0.94);
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
   box-shadow: var(--shadow-lift);
 }
 
@@ -994,28 +1052,32 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
 
 /* ---------------- 4. App shell ---------------- */
 
-/* --- Floating pill navigation --- */
+/* --- Top bar ---
+   Full width, white, no box. A hairline appears under it only once the page
+   has scrolled beneath it (is-scrolled, set by the interaction layer). */
 .appbar {
   position: sticky;
-  top: var(--nav-gap);
+  top: 0;
   z-index: 30;
-  padding: var(--nav-gap) 16px 0;
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  -webkit-backdrop-filter: saturate(1.4) blur(12px);
+  backdrop-filter: saturate(1.4) blur(12px);
+  box-shadow: 0 1px 0 transparent;
+  transition: box-shadow var(--dur) var(--ease);
+}
+
+.appbar.is-scrolled {
+  box-shadow: 0 1px 0 var(--border);
 }
 
 .appbar-inner {
   display: flex;
   align-items: center;
-  gap: 24px;
-  width: min(1680px, 100%);
+  gap: 28px;
+  width: min(1440px, 100%);
   min-height: var(--nav-height);
   margin: 0 auto;
-  padding: 8px 10px 8px 18px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pill);
-  background: rgba(255, 255, 255, 0.7);
-  box-shadow: var(--shadow-soft);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  padding: 10px clamp(16px, 3vw, 40px);
 }
 
 .brand {
@@ -1026,63 +1088,77 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
   text-decoration: none;
 }
 
+/* The mark: a thin ring with a green arc round a receipt. */
 .brand-logo {
+  --accent: var(--forest-glow);
   display: grid;
   place-items: center;
-  width: 38px;
-  height: 38px;
+  width: 34px;
+  height: 34px;
   flex: none;
   border-radius: 50%;
-  background: var(--moss);
-  color: var(--moss-mist);
-  box-shadow: var(--shadow-soft);
+  background: var(--forest);
+  color: var(--on-forest);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  transition: transform 500ms var(--ease-spring);
+}
+
+:root[data-theme="dark"] .brand-logo {
+  background: #1f6b47;
+}
+
+.brand:hover .brand-logo {
+  transform: rotate(-24deg);
 }
 
 .brand-logo svg {
-  width: 20px;
-  height: 20px;
+  width: 30px;
+  height: 30px;
 }
 
 .brand-name {
   font-family: var(--font-display);
-  font-size: 19px;
-  font-weight: 700;
-  font-variation-settings: "SOFT" 80;
-  letter-spacing: -0.01em;
+  font-size: 21px;
+  font-weight: 400;
+  letter-spacing: -0.02em;
   white-space: nowrap;
 }
 
-/* --- Tabs: a pill inside the pill --- */
-/* Three equal tabs: the same width whatever their labels, so the strip reads
-   as one balanced control rather than three buttons of different sizes. */
+/* --- Tabs ---
+   Text tabs on a faint track. The active one sits on an ink pill that glides
+   (and stretches a little, like a drop of ink) to whichever tab is chosen.
+   Without the script the active tab still gets its own pill. */
 .tab-nav {
+  position: relative;
   display: grid;
-  grid-template-columns: repeat(3, minmax(112px, 1fr));
+  grid-template-columns: repeat(3, minmax(100px, 1fr));
   align-items: center;
-  gap: 2px;
+  gap: 0;
   margin-right: auto;
   padding: 4px;
+  border: 1px solid var(--border);
   border-radius: var(--radius-pill);
-  background: var(--well);
+  background: var(--surface);
+  box-shadow: var(--shadow-soft);
+  isolation: isolate;
 }
 
 .tab-button {
+  position: relative;
+  z-index: 1;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  min-height: 38px;
-  padding: 0 18px;
+  gap: 7px;
+  min-height: 34px;
+  padding: 0 16px;
   border: 0;
   border-radius: var(--radius-pill);
   background: none;
-  color: var(--ink-3);
+  color: var(--ink-2);
   font-size: 14px;
-  font-weight: 700;
-  transition:
-    color var(--dur) var(--ease),
-    background var(--dur) var(--ease),
-    box-shadow var(--dur) var(--ease);
+  font-weight: 450;
+  transition: color var(--dur) var(--ease);
 }
 
 .tab-button:hover {
@@ -1090,34 +1166,142 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
 }
 
 .tab-icon {
-  width: 16px;
-  height: 16px;
-  flex: none;
+  display: none;
 }
 
 .tab-button.is-active {
-  background: var(--moss);
-  color: var(--moss-mist);
-  box-shadow: var(--shadow-soft);
+  background: var(--forest);
+  color: var(--on-accent);
+}
+
+.has-glide .tab-button.is-active {
+  background: none;
+  box-shadow: none;
+}
+
+.tab-glide {
+  position: absolute;
+  z-index: 0;
+  top: 4px;
+  bottom: 4px;
+  left: 0;
+  width: 0;
+  border-radius: var(--radius-pill);
+  background: var(--forest);
+  box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--forest) 70%, transparent);
+  pointer-events: none;
 }
 
 .appbar-actions {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
 }
 
 .appbar-actions .btn {
-  min-height: 40px;
-  padding: 0 16px;
+  min-height: 36px;
+  padding: 0 13px;
   font-size: 14px;
+}
+
+.appbar-actions .btn.is-active {
+  background: var(--well);
+  color: var(--ink);
+}
+
+/* --- Theme toggle: a small sun/moon. Its click wipes the other theme in. --- */
+.theme-toggle {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink-2);
+  transition:
+    background var(--dur) var(--ease),
+    color var(--dur) var(--ease);
+}
+
+.theme-toggle:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.theme-toggle svg {
+  width: 17px;
+  height: 17px;
+}
+
+.theme-toggle .i-moon,
+:root[data-theme="dark"] .theme-toggle .i-sun {
+  display: none;
+}
+
+:root[data-theme="dark"] .theme-toggle .i-moon {
+  display: block;
 }
 
 /* --- Layout --- */
 .app-main {
-  width: min(1680px, 100%);
+  width: min(1440px, 100%);
   margin: 0 auto;
-  padding: clamp(20px, 3vw, 32px) clamp(16px, 3vw, 32px) 64px;
+  padding: clamp(20px, 3vw, 36px) clamp(16px, 3vw, 40px) 96px;
+}
+
+/* Each tab opens with its own title: the first thing on the page, and the
+   largest. Panels sit under it as the second level. */
+.view-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin: 8px 0 28px;
+}
+
+.view-title {
+  font-family: var(--font-display);
+  font-size: clamp(38px, 4.6vw, 58px);
+  font-weight: 300;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+/* Today's date, set like the dateline of a printed page. */
+.view-date {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 6px;
+  color: var(--ink-3);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.02em;
+}
+
+.view-date::before {
+  content: "";
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background:
+    conic-gradient(var(--forest) calc(var(--month-progress, 0.5) * 1turn), var(--sand) 0);
+  -webkit-mask: radial-gradient(circle, transparent 7px, #000 7.5px);
+  mask: radial-gradient(circle, transparent 7px, #000 7.5px);
+}
+
+.view-date:empty {
+  display: none;
+}
+
+.view-lede {
+  max-width: 52ch;
+  margin: 10px 0 0;
+  color: var(--ink-3);
+  font-size: 15px;
 }
 
 .tab-view {
@@ -1125,8 +1309,7 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
      translateY(0), and a fill mode that retains it leaves an identity transform
      applied for the life of the view. Any transform other than `none` makes the
      element a containing block for position: fixed descendants, which re-based
-     the assignment popup's viewport coordinates onto this box and stranded it
-     further above its row the further the receipt was scrolled. */
+     the assignment popup's viewport coordinates onto this box. */
   animation: view-in 360ms var(--ease) backwards;
 }
 
@@ -1137,7 +1320,7 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
 .workspace {
   display: grid;
   grid-template-columns: minmax(300px, 0.95fr) minmax(420px, 1.35fr) minmax(320px, 0.9fr);
-  gap: 20px;
+  gap: 16px;
   align-items: start;
 }
 
@@ -1151,26 +1334,16 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
   grid-column: 1 / -1;
 }
 
-/* Two panels stacked in one column: the scanner over recent receipts, the
-   ring over the month at a glance. */
+/* Two panels stacked in one column. */
 .workspace-stack {
   display: grid;
-  gap: 20px;
+  gap: 16px;
   align-content: start;
   min-width: 0;
 }
 
-.workspace-stack > .panel:first-child {
-  border-top-left-radius: var(--radius-card-lg);
-}
-
-.workspace-stack > .panel:last-child:not(:first-child) {
-  border-bottom-left-radius: var(--radius-card-lg);
-}
-
 /* On a wide screen the budgeting view runs three across -- ring, month at a
-   glance, education expenses -- so no column ends far above its neighbours.
-   The stack stops being a box and its two panels become grid items. */
+   glance, education expenses -- so no column ends far above its neighbours. */
 @media (min-width: 1440px) {
   #budgetingView .workspace {
     grid-template-columns: minmax(300px, 1fr) minmax(300px, 1fr) minmax(460px, 1.3fr);
@@ -1179,32 +1352,23 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
   #budgetingView .workspace-stack {
     display: contents;
   }
-
-  #budgetingView .workspace-stack > .panel:last-child {
-    border-radius: var(--radius-card);
-    border-top-right-radius: var(--radius-card-lg);
-  }
-
-  #budgetingView .workspace > .panel:nth-child(3) {
-    border-radius: var(--radius-card);
-    border-bottom-right-radius: var(--radius-card-lg);
-  }
 }
 
 /* History: the receipts, with an overview beside them on a wide screen. */
 .history-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(300px, 380px);
-  gap: 20px;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 360px);
+  gap: 16px;
   align-items: start;
 }
 
 .panel.history-aside {
   position: sticky;
-  top: calc(var(--nav-height) + var(--nav-gap) * 3);
-  border-top-right-radius: var(--radius-card-lg);
+  top: calc(var(--nav-height) + 16px);
 }
 
+/* Collapsed to a short field until it is used: it grows when focused or
+   holding a query (see section 10, search expand). */
 .history-search {
   width: clamp(180px, 22vw, 300px);
 }
@@ -1217,9 +1381,7 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
 }
 
 .aside-export {
-  margin-top: 22px;
-  padding-top: 18px;
-  border-top: 1px solid var(--border);
+  margin-top: 28px;
 }
 
 .aside-export p {
@@ -1229,50 +1391,47 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
   line-height: 1.5;
 }
 
-/* --- Insights: the small stats and ranked bars in the side panels --- */
+/* --- Insights: the small stats and ranked bars in the side panels ---
+   Figures, not boxes: a label, then the number large in the display face. */
 .insight-stats {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  gap: 22px 16px;
 }
 
 .insight-stat {
   display: grid;
-  gap: 4px;
+  gap: 2px;
   min-width: 0;
-  padding: 12px 14px;
-  border: 1px solid var(--border);
-  border-radius: 18px;
-  background: var(--well);
 }
 
-.insight-stat:first-child {
-  border-top-left-radius: 1.6rem;
+.insight-stat .stat-label {
+  color: var(--ink-3);
+  font-size: 12.5px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
 }
 
 .insight-value {
   overflow: hidden;
   color: var(--ink);
   font-family: var(--font-display);
-  font-size: 22px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.01em;
-  line-height: 1.15;
+  font-size: 30px;
+  font-weight: 300;
+  font-variant-numeric: tabular-nums lining-nums;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.insight-stat:first-child .insight-value {
-  color: var(--moss);
-}
-
 .insight-stat.is-up .insight-value {
-  color: var(--clay-ink);
+  color: var(--warm-ink);
 }
 
 .insight-stat.is-down .insight-value {
-  color: var(--moss);
+  color: var(--green);
 }
 
 .insight-sub {
@@ -1284,22 +1443,22 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
 }
 
 .insight-section {
-  margin-top: 22px;
+  margin-top: 30px;
 }
 
 .insight-heading {
-  margin: 0 0 10px;
-  color: var(--ink-3);
+  margin: 0 0 12px;
+  color: var(--ink);
   font-family: var(--font-ui);
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: var(--label-tracking);
-  text-transform: uppercase;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
 }
 
 .insight-bars {
   display: grid;
-  gap: 10px;
+  gap: 12px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -1308,27 +1467,27 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
 .insight-bars li {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 4px 12px;
+  gap: 6px 12px;
   font-size: 13.5px;
 }
 
 .insight-bar-name {
   overflow: hidden;
   color: var(--ink-2);
-  font-weight: 700;
+  font-weight: 400;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .insight-bar-value {
-  color: var(--ink-2);
+  color: var(--ink);
   font-variant-numeric: tabular-nums;
 }
 
 .insight-bar-track {
   grid-column: 1 / -1;
   overflow: hidden;
-  height: 6px;
+  height: 3px;
   border-radius: var(--radius-pill);
   background: var(--well);
 }
@@ -1337,38 +1496,51 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
   display: block;
   height: 100%;
   border-radius: var(--radius-pill);
-  background: linear-gradient(90deg, var(--moss), #7d9270);
+  background: var(--ink);
+  transform-origin: left;
+  animation: bar-grow 700ms var(--ease) backwards;
+}
+
+.insight-bars li:first-child .insight-bar-track span {
+  background: var(--accent);
+}
+
+@keyframes bar-grow {
+  from {
+    transform: scaleX(0);
+  }
 }
 
 .insight-facts {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0;
-  margin: 18px 0 0;
+  margin: 26px 0 0;
 }
 
 .insight-facts dt {
-  margin-top: 12px;
+  margin-top: 14px;
   color: var(--ink-3);
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: var(--label-tracking);
-  text-transform: uppercase;
+  font-size: 12.5px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
 }
 
 .insight-facts dd {
   display: flex;
+  min-width: 0;
   justify-content: space-between;
   gap: 12px;
-  margin: 4px 0 0;
-  padding-bottom: 10px;
-  border-bottom: 1px solid var(--border);
+  margin: 3px 0 0;
   font-size: 14px;
 }
 
 .insight-fact-name {
+  min-width: 0;
   overflow: hidden;
   color: var(--ink);
-  font-weight: 700;
+  font-weight: 400;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -1389,8 +1561,8 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
 /* --- Recent receipts under the scanner --- */
 .recent-list {
   display: grid;
-  gap: 6px;
-  margin: 0;
+  gap: 0;
+  margin: 0 -10px;
   padding: 0;
   list-style: none;
 }
@@ -1401,46 +1573,44 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
   align-items: center;
   gap: 12px;
   width: 100%;
-  padding: 10px 12px;
-  border: 1px solid transparent;
-  border-radius: 18px;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: var(--radius);
   background: none;
   color: inherit;
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition:
-    background var(--dur) var(--ease),
-    border-color var(--dur) var(--ease);
+  transition: background var(--dur) var(--ease);
 }
 
 .recent-item:hover {
-  border-color: var(--border);
   background: var(--surface-2);
 }
 
 .recent-icon {
   display: grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--border);
   border-radius: 50%;
-  background: var(--warm-soft);
-  color: var(--clay-ink);
-  font-family: var(--font-display);
+  background: var(--surface);
+  color: var(--ink-2);
+  font-family: var(--font-ui);
   font-size: 15px;
-  font-weight: 700;
+  font-weight: 400;
 }
 
 .recent-main {
   display: grid;
-  gap: 2px;
+  gap: 1px;
   min-width: 0;
 }
 
 .recent-name {
   overflow: hidden;
-  font-weight: 700;
+  font-weight: 450;
   font-size: 14px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1452,19 +1622,17 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
 }
 
 .recent-total {
-  color: var(--moss);
-  font-family: var(--font-display);
-  font-size: 16px;
-  font-weight: 700;
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 13.5px;
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
 }
 
 /* Every single-column list in the app is a grid, and a grid track defaults to
-   `min-width: auto` -- it will not shrink below the widest thing inside it. So
-   one non-shrinking cell in one row (a store name, a date, a 96px amount) set a
-   hard floor under the whole column and pushed rows off the side of a phone.
-   Flooring each track at 0 lets the rows truncate themselves, which is what
-   their ellipses were always for. */
+   `min-width: auto`, so one non-shrinking cell set a floor under the whole
+   column and pushed rows off a phone. Flooring each track at 0 lets rows
+   truncate themselves. */
 .history-list,
 .history-lines,
 .history-body,
@@ -1484,90 +1652,95 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
   grid-template-columns: minmax(0, 1fr);
 }
 
-/* --- Panels: hand-shaped cards --- */
+/* --- Panels ---
+   White cards with one hairline and no shadow. The header has no rule under
+   it: the title, then space, then the contents. */
 .panel {
   position: relative;
   min-width: 0;
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
   background: var(--surface);
-  box-shadow: var(--shadow-soft), var(--shadow-card);
+  box-shadow: var(--shadow-card);
 }
 
-/* No two neighbouring cards share a silhouette: each takes one large corner,
-   the way stones in a wall are never quite the same shape. */
-.workspace > .panel:nth-child(3n + 1) {
-  border-top-left-radius: var(--radius-card-lg);
-}
-
-.workspace > .panel:nth-child(3n + 2) {
-  border-top-right-radius: var(--radius-card-lg);
-}
-
-.workspace > .panel:nth-child(3n + 3) {
-  border-bottom-right-radius: var(--radius-card-lg);
-}
-
-/* Wraps rather than crushes: "Bank transactions" alongside two buttons, or
-   "Monthly spending" alongside a month picker, has no room on a narrow panel,
-   and a serif title breaking mid-phrase against a control reads badly. */
 .panel-header {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px 12px;
-  min-height: 64px;
-  padding: 12px 24px 12px 28px;
-  border-bottom: 1px solid var(--border);
+  min-height: 60px;
+  padding: 22px 24px 0;
 }
 
 .panel-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 
 .panel-header h2 {
-  font-size: 19px;
   color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 400;
+  letter-spacing: -0.015em;
+  line-height: 1.15;
 }
 
 .panel-header .table-select {
   width: auto;
-  min-width: 160px;
+  min-width: 150px;
+  min-height: 34px;
+}
+
+.panel-header .btn {
+  min-height: 32px;
+  padding: 0 13px;
+  font-size: 13px;
 }
 
 .panel-body {
-  padding: 22px 24px 26px;
+  --panel-pad: 24px;
+  padding: 18px var(--panel-pad) 24px;
 }
 
 /* ---------------- 5. Split workspace ---------------- */
 
-/* --- Dropzone: a pebble to drop things on --- */
+/* --- Dropzone ---
+   A quiet well. When a file is dragged over it, it lifts to meet it. */
 .dropzone {
   position: relative;
   display: grid;
   place-items: center;
   gap: 4px;
-  min-height: 160px;
-  padding: 26px;
-  border: 2px dashed var(--timber);
-  border-radius: 2.5rem 1.5rem 2.5rem 1.5rem / 1.5rem 2.5rem 1.5rem 2.5rem;
-  background: rgba(240, 235, 229, 0.45);
+  min-height: 150px;
+  padding: 24px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface-2);
   text-align: center;
   cursor: pointer;
   transition:
     border-color var(--dur) var(--ease),
     background var(--dur) var(--ease),
-    transform var(--dur) var(--ease);
+    box-shadow 320ms var(--ease),
+    transform 320ms var(--ease-spring);
 }
 
-.dropzone:hover,
+.dropzone:hover {
+  border-color: var(--border-hover);
+  background: var(--well);
+}
+
+/* Drag lift: the well rises and the receipt icon rises further. */
 .dropzone.is-dragging {
-  border-color: var(--moss);
-  background: var(--accent-soft);
-  transform: translateY(-2px);
+  border-style: solid;
+  border-color: var(--ink);
+  background: var(--surface);
+  box-shadow: var(--shadow-lift);
+  transform: translateY(-4px) scale(1.015);
 }
 
 .dropzone input {
@@ -1579,28 +1752,47 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
 }
 
 .dropzone-icon {
-  width: 30px;
-  height: 30px;
-  margin-bottom: 6px;
-  color: var(--moss);
-  transition: transform var(--dur) var(--ease);
+  width: 22px;
+  height: 22px;
+  margin-bottom: 8px;
+  color: var(--ink-2);
+  transition: transform 320ms var(--ease-spring);
 }
 
-.dropzone:hover .dropzone-icon,
+.dropzone:hover .dropzone-icon {
+  transform: translateY(-2px);
+}
+
 .dropzone.is-dragging .dropzone-icon {
-  transform: translateY(-3px);
+  color: var(--ink);
+  transform: translateY(-6px) scale(1.12);
+}
+
+/* Desktop says drop or click; a phone says what tapping offers. */
+.dropzone .for-touch {
+  display: none;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .dropzone .for-pointer {
+    display: none;
+  }
+
+  .dropzone .for-touch {
+    display: inline;
+  }
 }
 
 .dropzone-title {
-  font-family: var(--font-display);
-  font-size: 17px;
-  font-weight: 600;
+  font-family: var(--font-ui);
+  font-size: 15px;
+  font-weight: 500;
 }
 
 .dropzone-note,
 .people-hint {
   color: var(--ink-3);
-  font-size: 13.5px;
+  font-size: 13px;
 }
 
 /* --- Receipt preview: a photo laid on the table --- */
@@ -1608,7 +1800,7 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
   position: relative;
   overflow: hidden;
   margin: 18px 6px 6px;
-  border: 4px solid #fff;
+  border: 1px solid var(--border);
   border-radius: 18px;
   background: var(--well);
   box-shadow: var(--shadow-float);
@@ -1631,7 +1823,7 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
   position: absolute;
   top: 10px;
   right: 10px;
-  background: rgba(44, 44, 36, 0.55);
+  background: rgba(20, 20, 19, 0.55);
   color: #fff;
   backdrop-filter: blur(4px);
 }
@@ -1651,7 +1843,7 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
   background: var(--accent-soft);
   color: var(--moss-deep);
   font-size: 13.5px;
-  font-weight: 700;
+  font-weight: 500;
 }
 
 .ocr-status {
@@ -1713,15 +1905,28 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
   align-items: center;
   margin-bottom: 12px;
   padding: 10px 10px 10px 16px;
-  border: 1px solid var(--warm-border);
-  border-radius: 22px;
-  background: var(--warm-soft);
+  border-radius: var(--radius);
+  background: var(--ink);
+  color: var(--bg);
+  animation: pop 220ms var(--ease) both;
+}
+
+.batch-bar .btn-secondary,
+.batch-bar .btn-ghost {
+  border-color: color-mix(in srgb, var(--bg) 22%, transparent);
+  background: transparent;
+  color: var(--bg);
+}
+
+.batch-bar .btn-secondary:hover:not(:disabled),
+.batch-bar .btn-ghost:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--bg) 12%, transparent);
 }
 
 .batch-count {
-  color: var(--warm-ink);
+  color: var(--bg);
   font-size: 12.5px;
-  font-weight: 800;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.02em;
   white-space: nowrap;
@@ -1749,16 +1954,14 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
   gap: 6px;
   margin-left: 4px;
   padding-left: 10px;
-  border-left: 1px solid var(--warm-border);
+  border-left: 1px solid color-mix(in srgb, var(--bg) 22%, transparent);
 }
 
 .batch-label,
 .batch-hint {
-  color: var(--ink-3);
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: var(--label-tracking);
-  text-transform: uppercase;
+  color: color-mix(in srgb, var(--bg) 65%, transparent);
+  font-size: 12.5px;
+  font-weight: 400;
 }
 
 /* One tap per person: the whole point of the bar is that naming someone is a
@@ -1768,11 +1971,11 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
   padding: 0 14px;
   border: 1px solid var(--timber);
   border-radius: var(--radius-pill);
-  background: rgba(255, 255, 255, 0.7);
+  background: color-mix(in srgb, var(--surface) 70%, transparent);
   color: var(--ink);
   font-family: var(--font-ui);
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
   transition:
@@ -1801,6 +2004,27 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
   color: var(--moss-mist);
 }
 
+/* On the ink bar the names are outlined in paper; the one that covers
+   everyone is filled. */
+.batch-bar .batch-person {
+  border-color: color-mix(in srgb, var(--bg) 24%, transparent);
+  background: transparent;
+  color: var(--bg);
+  font-weight: 400;
+}
+
+.batch-bar .batch-person:hover {
+  border-color: var(--bg);
+  color: var(--bg);
+  transform: none;
+}
+
+.batch-bar .batch-person.is-all {
+  border-color: var(--bg);
+  background: var(--bg);
+  color: var(--ink);
+}
+
 /* On some of them. Outlined rather than filled, so "partly" never gets
    mistaken for "done" at a glance. */
 .batch-person.is-some {
@@ -1811,9 +2035,7 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
 
 /* --- Items table --- */
 .items-table {
-  overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: 22px;
+  margin: 0 calc(-1 * var(--panel-pad, 22px));
   background: var(--surface);
 }
 
@@ -1830,14 +2052,14 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
   grid-template-columns: 22px minmax(0, 1.35fr) 44px minmax(0, 0.9fr) minmax(74px, auto) 32px;
   gap: 10px;
   align-items: center;
-  min-height: 54px;
-  padding: 8px 14px;
+  min-height: 52px;
+  padding: 8px 22px;
   border-top: 1px solid var(--border);
   transition: background var(--dur) var(--ease);
 }
 
 .table-row:not(.table-head):hover {
-  background: rgba(240, 235, 229, 0.5);
+  background: var(--surface-2);
 }
 
 .table-row:first-child {
@@ -1845,15 +2067,12 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
 }
 
 .table-head {
-  min-height: 38px;
+  min-height: 34px;
   padding-top: 0;
   padding-bottom: 0;
-  background: var(--well);
   color: var(--ink-3);
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: var(--label-tracking);
-  text-transform: uppercase;
+  font-size: 12.5px;
+  font-weight: 400;
 }
 
 .amount-head {
@@ -1884,10 +2103,6 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
 
 /* The tick that puts a row in the batch selection. */
 .line-select {
-  width: 17px;
-  height: 17px;
-  margin: 0;
-  accent-color: var(--moss);
   cursor: pointer;
 }
 
@@ -1896,11 +2111,11 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
    without the table turning into a field of colour. */
 .table-row.is-selected {
   background: var(--accent-soft);
-  box-shadow: inset 4px 0 0 var(--moss);
+  box-shadow: inset 2px 0 0 var(--accent);
 }
 
 .table-row.is-selected:hover {
-  background: rgba(93, 112, 82, 0.14);
+  background: color-mix(in srgb, var(--accent) 11%, transparent);
 }
 
 .table-row.is-ignored {
@@ -1917,7 +2132,7 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
 
 .line-label {
   min-width: 0;
-  font-weight: 600;
+  font-weight: 400;
   /* break-word, not anywhere: `anywhere` split inside words, so a long item
      name came out as "SUPERCALIFRAGILIS / TIC HOUSEHOLD". Break between
      words, and only split a word that genuinely cannot fit on its own line. */
@@ -1939,8 +2154,7 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
    known rather than guessed, so it gets the moss, as a text colour and nothing
    more. */
 .line-resolved.is-confirmed {
-  color: var(--moss);
-  font-weight: 600;
+  color: var(--ink-2);
 }
 
 /* How sure the app is, shown only where it changes what the reader should do. */
@@ -1949,7 +2163,7 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
   padding: 1px 7px;
   border-radius: var(--radius-pill);
   font-size: 10.5px;
-  font-weight: 800;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
   line-height: 15px;
   vertical-align: 1px;
@@ -1969,8 +2183,9 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
 }
 
 .amount-cell {
-  font-size: 14px;
-  font-weight: 700;
+  font-family: var(--font-mono);
+  font-size: 13.5px;
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
@@ -1992,10 +2207,10 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
   padding: 0 14px;
   border: 1px solid var(--timber);
   border-radius: var(--radius-pill);
-  background: rgba(255, 255, 255, 0.6);
+  background: color-mix(in srgb, var(--surface) 60%, transparent);
   color: var(--ink-2);
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
   cursor: pointer;
   list-style: none;
   white-space: nowrap;
@@ -2064,7 +2279,7 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
   gap: 10px;
   padding: 3px 2px;
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 500;
   cursor: pointer;
 }
 
@@ -2138,9 +2353,9 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
 .item-detail-name {
   margin: 0;
   color: var(--ink);
-  font-family: var(--font-display);
+  font-family: var(--font-ui);
   font-size: 16px;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.3;
   overflow-wrap: anywhere;
 }
@@ -2155,10 +2370,8 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
 
 .item-detail-facts dt {
   color: var(--ink-3);
-  font-size: 10.5px;
-  font-weight: 800;
-  letter-spacing: var(--label-tracking);
-  text-transform: uppercase;
+  font-size: 12.5px;
+  font-weight: 400;
   align-self: center;
 }
 
@@ -2180,9 +2393,8 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
 .item-detail-reasoning {
   margin: 0;
   color: var(--ink-3);
-  font-family: var(--font-display);
+  font-family: var(--font-ui);
   font-size: 13px;
-  font-style: italic;
   font-weight: 400;
   line-height: 1.45;
 }
@@ -2198,21 +2410,19 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
 .item-detail-subhead {
   width: 100%;
   color: var(--ink-3);
-  font-size: 10.5px;
-  font-weight: 800;
-  letter-spacing: var(--label-tracking);
-  text-transform: uppercase;
+  font-size: 12.5px;
+  font-weight: 400;
 }
 
 .item-detail-alternative {
   padding: 6px 12px;
   border: 1px solid var(--timber);
   border-radius: var(--radius-pill);
-  background: rgba(255, 255, 255, 0.6);
+  background: color-mix(in srgb, var(--surface) 60%, transparent);
   color: var(--ink-2);
   font: inherit;
   font-size: 12.5px;
-  font-weight: 600;
+  font-weight: 500;
   cursor: pointer;
   transition:
     border-color var(--dur) var(--ease),
@@ -2291,33 +2501,33 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
   gap: 4px;
   min-height: 220px;
   padding: 28px;
-  border: 2px dashed var(--timber);
-  border-radius: 2rem 3rem 2rem 3rem / 3rem 2rem 3rem 2rem;
-  background: rgba(240, 235, 229, 0.4);
+  border-radius: var(--radius);
+  background: var(--surface-2);
   text-align: center;
 }
 
 .empty-icon-wrap {
   display: grid;
   place-items: center;
-  width: 56px;
-  height: 56px;
-  margin-bottom: 8px;
-  border-radius: var(--blob-1);
-  background: var(--accent-soft);
-  color: var(--moss);
+  width: 44px;
+  height: 44px;
+  margin-bottom: 10px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--ink-2);
 }
 
 .empty-icon {
-  width: 28px;
-  height: 28px;
-  color: var(--moss);
+  width: 20px;
+  height: 20px;
+  color: var(--ink-2);
 }
 
 .empty-state strong {
-  font-family: var(--font-display);
-  font-size: 17px;
-  font-weight: 600;
+  font-family: var(--font-ui);
+  font-size: 15px;
+  font-weight: 500;
 }
 
 .empty-state span {
@@ -2332,27 +2542,52 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
 }
 
 .stat-hero {
+  position: relative;
   display: grid;
   gap: 4px;
-  margin-bottom: 20px;
-  padding-bottom: 20px;
-  border-bottom: 1px solid var(--border);
+  margin-bottom: 24px;
+  padding: 22px 24px 24px;
+  overflow: hidden;
+  border-radius: 20px;
+  background: var(--forest-deep);
+  color: var(--on-forest);
+  isolation: isolate;
+}
+
+/* Hairline rings in the corner: the brand's ring, as a watermark. */
+.stat-hero::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: -120px;
+  right: -120px;
+  width: 300px;
+  height: 300px;
+  border-radius: 50%;
+  background: repeating-radial-gradient(circle, transparent 0 21px, rgba(255, 255, 255, 0.08) 21px 22px);
+  -webkit-mask: radial-gradient(circle, #000 40%, transparent 72%);
+  mask: radial-gradient(circle, #000 40%, transparent 72%);
+}
+
+.stat-hero .stat-label {
+  color: color-mix(in srgb, var(--on-forest) 68%, transparent);
+}
+
+.stat-hero .stat-value {
+  color: var(--on-forest);
 }
 
 .stat-label {
   color: var(--ink-3);
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: var(--label-tracking);
-  text-transform: uppercase;
+  font-size: 12.5px;
+  font-weight: 400;
 }
 
 .stat-value {
-  color: var(--moss);
+  color: var(--ink);
   font-family: var(--font-display);
-  font-size: 42px;
-  font-weight: 700;
-  font-variation-settings: "SOFT" 100, "opsz" 72;
+  font-size: 52px;
+  font-weight: 300;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
   line-height: 1.05;
@@ -2383,17 +2618,12 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 6px 6px 6px 14px;
-  border: 1px solid var(--border);
+  padding: 4px 4px 4px 12px;
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-pill);
-  background: var(--well);
+  background: var(--surface);
   font-size: 13.5px;
-  font-weight: 700;
-  transition: transform var(--dur) var(--ease);
-}
-
-.person-chip:hover {
-  transform: translateY(-1px) rotate(-1deg);
+  font-weight: 400;
 }
 
 .person-chip button {
@@ -2420,21 +2650,16 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
 /* The account owner's own chip: moss, so it is obvious which share of the
    split is the one that lands in your own budget. */
 .person-chip.is-self {
-  padding-right: 6px;
-  border-color: var(--accent-border);
-  background: var(--accent-soft);
-  color: var(--moss-deep);
+  padding-right: 5px;
 }
 
 .person-chip-you {
-  padding: 2px 8px;
+  padding: 2px 7px;
   border-radius: var(--radius-pill);
-  background: var(--moss);
-  color: var(--moss-mist);
-  font-size: 9.5px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 10.5px;
+  font-weight: 400;
 }
 
 .people-hint {
@@ -2444,16 +2669,13 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
 
 .people-hint strong {
   color: var(--ink);
-  font-weight: 700;
+  font-weight: 500;
 }
 
 /* --- Split totals --- */
 .split-total-list {
   display: grid;
-  margin-top: 18px;
-  border: 1px solid var(--border);
-  border-radius: 22px;
-  overflow: hidden;
+  margin-top: 22px;
 }
 
 .split-total-list:empty {
@@ -2464,9 +2686,8 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
   display: grid;
   grid-template-columns: 1fr auto;
   gap: 0 12px;
-  padding: 12px 18px;
+  padding: 12px 0;
   border-top: 1px solid var(--border);
-  background: rgba(240, 235, 229, 0.35);
 }
 
 .split-total-row:first-child {
@@ -2476,7 +2697,7 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
 .split-total-row strong {
   grid-column: 1;
   font-size: 14.5px;
-  font-weight: 700;
+  font-weight: 500;
 }
 
 .split-total-row span {
@@ -2492,10 +2713,11 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
   grid-row: 1 / -1;
   align-self: center;
   font-family: var(--font-display);
-  font-size: 18px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  color: var(--moss);
+  font-size: 22px;
+  font-weight: 300;
+  font-variant-numeric: tabular-nums lining-nums;
+  letter-spacing: -0.01em;
+  color: var(--ink);
 }
 
 /* Money on assigned lines that the entered amounts don't cover. */
@@ -2506,17 +2728,17 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
 
 /* The food slice of a person's items. */
 .split-total-row .is-food-line {
-  color: var(--moss);
-  opacity: 0.85;
+  color: var(--ink-2);
 }
 
 /* --- Split reconciliation --- */
 .split-reconcile {
   display: grid;
   gap: 4px;
-  padding: 14px 18px;
-  border-top: 1px solid var(--timber);
-  background: var(--well);
+  margin-top: 6px;
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  background: var(--surface-2);
 }
 
 .split-reconcile-line {
@@ -2533,7 +2755,7 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
 
 .split-reconcile-line b {
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
   color: var(--ink);
 }
@@ -2542,12 +2764,12 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
   margin-top: 4px;
   color: var(--warm-ink);
   font-size: 12.5px;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.4;
 }
 
 .split-reconcile.is-balanced .split-reconcile-status {
-  color: var(--moss);
+  color: var(--green);
 }
 
 /* --- Editing a saved receipt --- */
@@ -2575,19 +2797,17 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
 .edit-banner-label {
   flex: none;
   color: var(--warm-ink);
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: var(--label-tracking);
-  text-transform: uppercase;
+  font-size: 12.5px;
+  font-weight: 400;
 }
 
 .edit-banner-title {
   min-width: 0;
   overflow: hidden;
   color: var(--ink);
-  font-family: var(--font-display);
+  font-family: var(--font-ui);
   font-size: 15px;
-  font-weight: 600;
+  font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -2612,7 +2832,7 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
   min-height: 1.1em;
   color: var(--moss);
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 500;
   text-align: center;
 }
 
@@ -2627,7 +2847,8 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
 
 .history-list {
   display: grid;
-  gap: 12px;
+  gap: 0;
+  margin: 0 calc(-1 * var(--panel-pad, 22px));
 }
 
 .history-list:empty {
@@ -2638,51 +2859,40 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
   display: none;
 }
 
+/* A flat row in a list, a hairline between each. Open, it becomes a card
+   with a little room round it. Held to drag onto a bank transaction, it
+   lifts off the page (drag lift). */
 .history-card {
-  overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: 22px;
+  border-top: 1px solid var(--border);
   background: var(--surface);
-  box-shadow: var(--shadow-soft);
   cursor: grab;
   transition:
-    transform var(--dur) var(--ease),
-    box-shadow var(--dur) var(--ease),
-    border-color var(--dur) var(--ease),
+    background var(--dur) var(--ease),
+    box-shadow 320ms var(--ease),
+    transform 320ms var(--ease-spring),
+    border-radius 320ms var(--ease),
+    margin 320ms var(--ease),
     opacity var(--dur) var(--ease);
 }
 
-/* Six silhouettes, cycling, so a long list never reads as a column of
-   identical boxes. */
-.history-card:nth-child(6n + 1) {
-  border-top-left-radius: 2.75rem;
-}
-
-.history-card:nth-child(6n + 2) {
-  border-bottom-right-radius: 2.75rem;
-}
-
-.history-card:nth-child(6n + 3) {
-  border-top-right-radius: 2.75rem;
-}
-
-.history-card:nth-child(6n + 4) {
-  border-bottom-left-radius: 2.75rem;
-}
-
-.history-card:nth-child(6n + 5) {
-  border-top-left-radius: 2.75rem;
-  border-bottom-right-radius: 2.75rem;
+.history-card:first-child {
+  border-top: 0;
 }
 
 .history-card:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-lift);
+  background: var(--surface-2);
 }
 
-.history-card:active {
+.history-card[open] {
+  background: var(--surface);
+}
+
+.history-card:active,
+.history-card.is-dragging {
   cursor: grabbing;
-  opacity: 0.85;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-lift);
+  transform: scale(1.01) rotate(-0.4deg);
 }
 
 .history-summary {
@@ -2690,7 +2900,7 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
   align-items: center;
   justify-content: space-between;
   gap: 14px;
-  padding: 16px 20px;
+  padding: 16px var(--panel-pad, 22px);
   cursor: pointer;
   list-style: none;
   user-select: none;
@@ -2705,8 +2915,8 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
   width: 8px;
   height: 8px;
   flex: none;
-  border-right: 2px solid var(--clay);
-  border-bottom: 2px solid var(--clay);
+  border-right: 1.5px solid var(--ink-3);
+  border-bottom: 1.5px solid var(--ink-3);
   border-radius: 1px;
   transform: rotate(-45deg);
   transition: transform var(--dur) var(--ease);
@@ -2725,7 +2935,7 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
 .history-heading strong {
   font-family: var(--font-display);
   font-size: 17px;
-  font-weight: 600;
+  font-weight: 400;
 }
 
 .history-meta {
@@ -2735,17 +2945,17 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
 
 .history-total {
   font-family: var(--font-display);
-  font-size: 18px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  color: var(--moss);
+  font-size: 22px;
+  font-weight: 300;
+  font-variant-numeric: tabular-nums lining-nums;
+  letter-spacing: -0.01em;
+  color: var(--ink);
 }
 
 .history-body {
   display: grid;
   gap: 14px;
-  padding: 6px 20px 20px;
-  border-top: 1px solid var(--border);
+  padding: 0 var(--panel-pad, 22px) 22px calc(var(--panel-pad, 22px) + 24px);
 }
 
 .history-lines {
@@ -2792,8 +3002,9 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
 }
 
 .history-line b {
-  font-size: 13.5px;
-  font-weight: 700;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
@@ -2802,17 +3013,10 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
   display: block;
   margin: 12px 4px 4px;
   overflow: hidden;
-  border: 4px solid #fff;
-  border-radius: 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
   background: var(--well);
-  box-shadow: var(--shadow-float);
   line-height: 0;
-  transform: rotate(1deg);
-  transition: transform var(--dur-slow) var(--ease);
-}
-
-.history-image:hover {
-  transform: rotate(0deg) scale(1.01);
 }
 
 .history-image img {
@@ -2841,19 +3045,19 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
   color: var(--ink-2);
   font: inherit;
   font-size: 12.5px;
-  font-weight: 700;
+  font-weight: 400;
   cursor: pointer;
   transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease);
 }
 
 .person-chip:hover {
-  border-color: var(--accent-border);
+  border-color: var(--border-hover);
 }
 
 .person-chip[aria-pressed="true"] {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--on-accent);
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--bg);
 }
 
 .person-breakdown {
@@ -2894,7 +3098,7 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
 }
 
 .person-breakdown b {
-  font-weight: 700;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 
@@ -2905,7 +3109,7 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
 .person-breakdown-total.is-final {
   border-bottom: none;
   color: var(--ink);
-  font-weight: 700;
+  font-weight: 500;
 }
 
 .person-breakdown-empty {
@@ -2927,18 +3131,11 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
   justify-self: start;
   margin-top: 3px;
   padding: 2px 9px;
-  border: 1px solid var(--accent-border);
   border-radius: var(--radius-pill);
   background: var(--accent-soft);
-  color: var(--moss-deep);
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.history-card.is-linked {
-  border-color: var(--accent-border);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 400;
 }
 
 .history-linked-detail {
@@ -2972,23 +3169,60 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
 }
 
 .budget-ring-track {
-  stroke: rgba(93, 112, 82, 0.1);
+  stroke: var(--well);
+}
+
+.budget-ring-slice.is-rest {
+  stroke: var(--timber);
+}
+
+.budget-ring-days-track {
+  stroke: var(--well);
+}
+
+.budget-ring-days {
+  stroke: var(--ink-3);
+  opacity: 0.55;
+}
+
+/* The ring draws itself in: each slice sweeps out from the top. */
+.budget-ring-slice,
+.budget-ring-days {
+  animation: ring-sweep 1100ms var(--ease) backwards;
+}
+
+.budget-ring-slice {
+  transition: stroke-width var(--dur) var(--ease), opacity var(--dur) var(--ease);
+}
+
+.budget-ring-svg:hover .budget-ring-slice {
+  opacity: 0.45;
+}
+
+.budget-ring-svg .budget-ring-slice:hover {
+  opacity: 1;
+  stroke-width: 26;
+}
+
+@keyframes ring-sweep {
+  from {
+    stroke-dasharray: 0 10000;
+  }
 }
 
 .budget-ring-total {
   font-family: var(--font-display);
-  font-size: 24px;
-  font-weight: 700;
+  font-size: 30px;
+  letter-spacing: -0.02em;
+  font-weight: 300;
   font-variant-numeric: tabular-nums;
   fill: var(--ink);
 }
 
 .budget-ring-caption {
   font-family: var(--font-ui);
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 12px;
+  font-weight: 400;
   fill: var(--ink-3);
 }
 
@@ -3020,18 +3254,20 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
 }
 
 .budget-legend-swatch {
-  width: 14px;
-  height: 14px;
-  border-radius: var(--blob-4);
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
 }
 
 .budget-legend-label {
   color: var(--ink);
-  font-weight: 600;
+  font-weight: 400;
 }
 
 .budget-legend-value {
   color: var(--ink-3);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -3070,8 +3306,9 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
 }
 
 .trend-bar-value {
-  font-size: 11.5px;
-  font-weight: 700;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
   color: var(--ink-3);
   white-space: nowrap;
@@ -3088,10 +3325,12 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
 
 .trend-bar-fill {
   width: 100%;
-  max-width: 44px;
-  min-height: 4px;
-  border-radius: 14px 14px 8px 8px;
+  max-width: 30px;
+  min-height: 8px;
+  border-radius: var(--radius-pill);
   background: var(--sand);
+  transform-origin: bottom;
+  animation: bar-rise 700ms var(--ease) backwards;
   transition:
     background var(--dur) var(--ease),
     height var(--dur-slow) var(--ease),
@@ -3099,17 +3338,14 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
 }
 
 .trend-bar-label {
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 12.5px;
+  font-weight: 400;
   color: var(--ink-3);
   transition: color var(--dur) var(--ease);
 }
 
 .trend-bar-col:hover .trend-bar-fill {
-  background: var(--clay);
-  transform: scaleX(1.06);
+  background: var(--border-hover);
 }
 
 .trend-bar-col:hover .trend-bar-value {
@@ -3117,11 +3353,17 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
 }
 
 .trend-bar-col.is-selected .trend-bar-fill {
-  background: var(--moss);
+  background: var(--accent);
 }
 
 .trend-bar-col.is-selected .trend-bar-value {
-  color: var(--moss);
+  color: var(--ink);
+}
+
+@keyframes bar-rise {
+  from {
+    transform: scaleY(0);
+  }
 }
 
 .trend-bar-col.is-selected .trend-bar-label {
@@ -3164,7 +3406,7 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
 
 .bank-connection-name {
   color: var(--ink);
-  font-weight: 700;
+  font-weight: 500;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -3211,7 +3453,7 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
 
 .transaction-desc {
   color: var(--ink);
-  font-weight: 600;
+  font-weight: 500;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -3226,7 +3468,7 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
 .transaction-amount {
   flex-shrink: 0;
   min-width: 96px;
-  font-weight: 700;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
   color: var(--ink);
   text-align: right;
@@ -3271,7 +3513,7 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
   background: var(--well);
   color: var(--ink-2);
   font-size: 11.5px;
-  font-weight: 700;
+  font-weight: 500;
   letter-spacing: 0.01em;
   white-space: nowrap;
   overflow: hidden;
@@ -3322,7 +3564,7 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
   padding: 0 11px 0 8px;
   border: 1px solid var(--timber);
   border-radius: var(--radius-pill);
-  background: rgba(255, 255, 255, 0.6);
+  background: color-mix(in srgb, var(--surface) 60%, transparent);
   color: var(--ink-3);
 }
 
@@ -3334,7 +3576,7 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
 
 .txn-food-label {
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 500;
   line-height: 1;
 }
 
@@ -3374,7 +3616,7 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
   height: 30px;
   border: 1px solid var(--timber);
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.6);
+  background: color-mix(in srgb, var(--surface) 60%, transparent);
   color: var(--ink-2);
   font-size: 1rem;
   line-height: 1;
@@ -3421,7 +3663,7 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
   color: var(--ink);
   font: inherit;
   font-size: 13.5px;
-  font-weight: 600;
+  font-weight: 500;
   text-align: left;
   white-space: nowrap;
   cursor: pointer;
@@ -3502,7 +3744,7 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
 
 .rent-entry-date {
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
   color: var(--ink-3);
   white-space: nowrap;
@@ -3510,7 +3752,7 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
 
 .rent-entry-property {
   color: var(--ink);
-  font-weight: 600;
+  font-weight: 500;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -3531,9 +3773,9 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
 }
 
 .rent-entry-amount {
-  font-family: var(--font-display);
+  font-family: var(--font-ui);
   font-size: 16px;
-  font-weight: 700;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
   color: var(--moss);
   white-space: nowrap;
@@ -3593,7 +3835,7 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
 }
 
 .receipt-link-main > strong {
-  font-family: var(--font-display);
+  font-family: var(--font-ui);
   font-size: 15px;
   color: var(--ink);
   overflow: hidden;
@@ -3611,7 +3853,7 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
 
 .receipt-link-amount {
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
   color: var(--moss);
 }
@@ -3650,10 +3892,8 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
 
 .receipt-link-for-label {
   color: var(--ink-3);
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: var(--label-tracking);
-  text-transform: uppercase;
+  font-size: 12.5px;
+  font-weight: 400;
 }
 
 .receipt-link-for strong {
@@ -3710,7 +3950,7 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
   color: var(--ink-3);
   font: inherit;
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 500;
   cursor: pointer;
   transition:
     background var(--dur) var(--ease),
@@ -3737,7 +3977,7 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
   min-width: 20px;
   padding: 1px 6px;
   border-radius: var(--radius-pill);
-  background: rgba(44, 44, 36, 0.07);
+  background: rgba(20, 20, 19, 0.07);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
   text-align: center;
@@ -3770,7 +4010,7 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-pill);
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -3869,7 +4109,7 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
 .transaction-link-amount {
   flex-shrink: 0;
   min-width: 96px;
-  font-weight: 700;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
   color: var(--ink);
   text-align: right;
@@ -3880,64 +4120,41 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
    left three cards crushed into a narrow panel at tablet width. */
 .education-expenses-stats {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: 10px;
-  margin-bottom: 20px;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
 }
 
 .expense-stat {
   display: grid;
-  gap: 6px;
-  padding: 14px 16px;
-  border: 1px solid var(--border);
-  border-radius: 20px;
-  background: var(--well);
-  transition: transform var(--dur) var(--ease);
+  gap: 2px;
 }
 
-.expense-stat:hover {
-  transform: translateY(-2px);
-}
-
-.expense-stat:nth-child(1) {
-  border-top-left-radius: 2rem;
-}
-
-.expense-stat:nth-child(3) {
-  border-bottom-right-radius: 2rem;
-}
-
-/* Three across, so the shared 42px .stat-value would overflow its card. */
+/* Three across, so the shared .stat-value size would overflow. */
 .education-expenses-stats .stat-value {
-  font-size: 24px;
+  font-size: 30px;
   color: var(--ink);
 }
 
-.expense-stat.stat-combined {
-  border-color: var(--accent-border);
-  background: var(--accent-soft);
-}
-
 .education-expenses-stats .stat-combined .stat-value {
-  color: var(--moss);
+  color: var(--accent);
 }
 
 .education-sections {
   display: grid;
-  gap: 14px;
+  gap: 0;
 }
 
 .education-section {
-  border: 1px solid var(--border);
-  border-radius: 22px;
-  background: var(--surface);
-  overflow: hidden;
+  border-top: 1px solid var(--border);
+}
+
+.education-section:last-child {
+  border-bottom: 1px solid var(--border);
 }
 
 .education-section .section-header {
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--border);
-  background: var(--well);
+  padding: 12px 0;
 }
 
 .education-section .section-header h3 {
@@ -3946,7 +4163,9 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
   gap: 8px;
   margin: 0;
   color: var(--ink);
-  font-size: 16px;
+  font-family: var(--font-ui);
+  font-size: 14.5px;
+  font-weight: 500;
 }
 
 .section-toggle {
@@ -3974,8 +4193,8 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
 }
 
 .section-toggle:hover {
-  background: var(--accent-soft);
-  color: var(--moss);
+  background: var(--surface-2);
+  color: var(--ink);
 }
 
 .section-toggle[aria-expanded="false"] {
@@ -3992,7 +4211,7 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
 .education-section .section-content {
   display: grid;
   gap: 2px;
-  padding: 6px 16px;
+  padding: 0 0 8px;
 }
 
 .education-section .section-content:empty {
@@ -4002,12 +4221,13 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
 .education-section .section-actions {
   display: flex;
   justify-content: flex-start;
-  padding: 6px 16px 14px;
+  padding: 4px 0 14px;
 }
 
 .education-section .empty-state {
   min-height: 0;
-  padding: 16px;
+  padding: 0 0 16px 34px;
+  justify-items: start;
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -4033,7 +4253,7 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
   min-width: 0;
   color: var(--ink);
   font-size: 13.5px;
-  font-weight: 600;
+  font-weight: 500;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -4058,7 +4278,7 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
   flex-shrink: 0;
   min-width: 96px;
   font-size: 13.5px;
-  font-weight: 700;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
   color: var(--ink);
   text-align: right;
@@ -4100,8 +4320,8 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
   top: 13px;
   width: 5px;
   height: 5px;
-  border-right: 2px solid var(--clay);
-  border-bottom: 2px solid var(--clay);
+  border-right: 1.5px solid var(--ink-3);
+  border-bottom: 1.5px solid var(--ink-3);
   transform: rotate(-45deg);
   transition: transform var(--dur) var(--ease);
 }
@@ -4221,7 +4441,7 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
 
 .format-option-name {
   color: var(--ink);
-  font-weight: 800;
+  font-weight: 500;
 }
 
 .format-option-note {
@@ -4270,9 +4490,7 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
   display: grid;
   place-items: center;
   padding: 20px;
-  background: rgba(44, 44, 36, 0.32);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
+  background: rgba(20, 20, 19, 0.44);
   animation: fade 220ms var(--ease);
 }
 
@@ -4323,16 +4541,14 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
 
 .prompt-item span {
   color: var(--ink-3);
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: var(--label-tracking);
-  text-transform: uppercase;
+  font-size: 12.5px;
+  font-weight: 400;
 }
 
 .prompt-item strong {
-  font-family: var(--font-display);
+  font-family: var(--font-ui);
   font-size: 16px;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .checkbox-row {
@@ -4341,7 +4557,7 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
   gap: 10px;
   margin-top: 16px;
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 500;
   cursor: pointer;
 }
 
@@ -4493,7 +4709,7 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
 .settings-status {
   margin: 6px 0 0 4px;
   font-size: 12.5px;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.4;
   color: var(--ink-3);
 }
@@ -4518,7 +4734,7 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
 .modal-card video {
   width: 100%;
   max-height: 65vh;
-  border: 4px solid #fff;
+  border: 1px solid var(--border);
   border-radius: 18px;
   background: #2c2c24;
   box-shadow: var(--shadow-float);
@@ -4534,9 +4750,7 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
   place-items: center;
   padding: 20px;
   overflow-y: auto;
-  background: rgba(44, 44, 36, 0.32);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background: rgba(20, 20, 19, 0.44);
   animation: fade 220ms var(--ease);
 }
 
@@ -4577,15 +4791,13 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
 .auth-wordmark {
   font-family: var(--font-display);
   font-size: 18px;
-  font-weight: 700;
-  font-variation-settings: "SOFT" 80;
+  font-weight: 400;
 }
 
 .auth-title {
   margin-bottom: 4px;
   font-size: 28px;
-  font-weight: 700;
-  font-variation-settings: "SOFT" 100;
+  font-weight: 500;
   letter-spacing: -0.015em;
 }
 
@@ -4611,7 +4823,7 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
   background: var(--red-soft);
   color: var(--sienna);
   font-size: 13.5px;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .auth-switch {
@@ -4624,53 +4836,110 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
   color: var(--ink-3);
 }
 
-/* --- Toasts --- */
+/* --- Toasts: a stack ---
+   Newest in front at the bottom right; older ones tuck in behind (--i is a
+   toast's place in the stack, set by NotificationService) and fan out into a
+   list when the pointer is over them (--offset is the height of the toasts in
+   front). Swiping one sideways (--swipe) dismisses it. */
 .toast-container {
   position: fixed;
-  top: 16px;
-  right: 16px;
+  right: 20px;
+  bottom: 20px;
   z-index: 9999;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+  width: min(380px, calc(100vw - 40px));
+  height: 0;
   pointer-events: none;
 }
 
+.toast-container.is-expanded {
+  height: var(--stack-height, 0);
+}
+
 .toast {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: calc(100 - var(--i, 0));
   pointer-events: auto;
-  max-width: 400px;
-  padding: 12px 18px 12px 20px;
+  padding: 14px 18px 14px 40px;
   border: 1px solid var(--border);
-  border-radius: 20px;
+  border-radius: 14px;
   background: var(--surface);
   color: var(--ink);
   font-size: 14px;
-  font-weight: 600;
-  box-shadow: var(--shadow-pop), inset 5px 0 0 var(--moss);
+  font-weight: 400;
+  line-height: 1.45;
+  box-shadow: var(--shadow-pop);
   word-wrap: break-word;
   white-space: normal;
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
   opacity: 0;
-  transform: translateX(24px) scale(0.98);
+  transform: translate(var(--swipe, 0px), 24px) scale(0.96);
+  transform-origin: 50% 100%;
   transition:
-    opacity var(--dur) var(--ease),
-    transform var(--dur-slow) var(--ease);
+    opacity 300ms var(--ease),
+    transform 420ms var(--ease);
+}
+
+.toast::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 17px;
+  width: 8px;
+  height: 8px;
+  margin-top: -4px;
+  border-radius: 50%;
+  background: var(--ink-3);
+}
+
+.toast-success::before {
+  background: var(--green);
+}
+
+.toast-error::before {
+  background: var(--red);
+}
+
+.toast-info::before {
+  background: var(--accent);
 }
 
 .toast-visible {
+  opacity: calc(1 - var(--i, 0) * 0.18);
+  transform: translate(var(--swipe, 0px), calc(var(--i, 0) * -9px)) scale(calc(1 - var(--i, 0) * 0.045));
+}
+
+/* Behind the front toast only its top edge shows, so a stack of messages
+   reads as a stack and not as overlapping text. */
+.toast-visible:not([style*="--i: 0"]) {
+  color: transparent;
+}
+
+.toast-container.is-expanded .toast-visible {
+  color: var(--ink);
   opacity: 1;
-  transform: translateX(0) scale(1);
+  transform: translate(var(--swipe, 0px), calc(var(--offset, 0px) * -1)) scale(1);
 }
 
-.toast-success {
-  box-shadow: var(--shadow-pop), inset 5px 0 0 var(--moss);
+.toast.is-buried:not(.is-dragging) {
+  opacity: 0;
 }
 
-.toast-error {
-  box-shadow: var(--shadow-pop), inset 5px 0 0 var(--sienna);
+.toast-container.is-expanded .toast.is-buried {
+  opacity: 1;
 }
 
-.toast-info {
-  box-shadow: var(--shadow-pop), inset 5px 0 0 var(--clay);
+.toast.is-dragging {
+  cursor: grabbing;
+  transition: opacity 300ms var(--ease);
+}
+
+.toast.is-swiped {
+  opacity: 0;
 }
 
 /* ---------------- 9. Motion & responsive ---------------- */
@@ -4688,7 +4957,7 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
 @keyframes pop {
   from {
     opacity: 0;
-    transform: scale(0.96) translateY(6px);
+    transform: scale(0.94);
   }
   to {
     opacity: 1;
@@ -4801,7 +5070,8 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
   }
 
   .panel-body {
-    padding: 18px 18px 22px;
+    --panel-pad: 18px;
+    padding: 18px var(--panel-pad) 22px;
   }
 }
 
@@ -4824,6 +5094,12 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
 
   .brand-name {
     font-size: 17px;
+  }
+
+  .appbar-actions {
+    flex: 1 1 100%;
+    justify-content: space-between;
+    margin: 0 -8px;
   }
 
   .appbar-actions .btn {
@@ -4857,7 +5133,7 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
      cell is placed explicitly because the header (which is what normally
      explains the column order) is hidden here. */
   .table-row {
-    grid-template-columns: auto 1fr auto auto;
+    grid-template-columns: auto auto 1fr auto auto;
     gap: 6px 10px;
     padding: 12px 14px;
   }
@@ -4877,24 +5153,51 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
     grid-row: 1;
   }
 
-  .table-row .line-food-check {
-    grid-column: 1;
+  /* With the header gone, the food toggle names itself. */
+  .table-row .line-food-check,
+  .table-row .line-food-check:not(.txn-food-toggle) {
+    grid-column: 1 / 3;
+    grid-row: 2;
+    justify-self: start;
+    width: auto;
+    gap: 6px;
+    padding: 0 10px 0 4px;
+    color: var(--ink-3);
+    font: inherit;
+    font-size: 13px;
+  }
+
+  .table-row .line-food-check::after {
+    content: "Food";
+  }
+
+  .table-row .line-food-check .food-check-icon {
+    flex: none;
+    width: 20px;
+    height: 20px;
+  }
+
+  .table-row .line-food-check[aria-pressed="true"] {
+    color: var(--ink);
+  }
+
+  .table-row .line-food-check:hover:not(:disabled) {
+    transform: none;
+  }
+
+  .assign-cell {
+    grid-column: 3;
     grid-row: 2;
     justify-self: start;
   }
 
-  .assign-cell {
-    grid-column: 2;
-    grid-row: 2;
-  }
-
   .amount-cell {
-    grid-column: 3;
+    grid-column: 4;
     grid-row: 2;
   }
 
   .delete-row {
-    grid-column: 4;
+    grid-column: 5;
     grid-row: 2;
     justify-self: end;
   }
@@ -4978,7 +5281,8 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
   }
 
   .panel-body {
-    padding: 16px 14px 20px;
+    --panel-pad: 14px;
+    padding: 16px var(--panel-pad) 20px;
   }
 
   .education-section .section-content,
@@ -5067,10 +5371,22 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
    Settings and Admin tools: full pages opened from the app bar.
    ================================================================ */
 .page-head {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  margin-bottom: 24px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 10px 16px;
+  margin: 8px 0 28px;
+}
+
+.page-head > .btn-ghost:first-child {
+  grid-column: 1 / -1;
+  justify-self: start;
+  margin-left: -12px;
+  color: var(--ink-3);
+}
+
+.page-head > .btn-ghost:first-child:hover {
+  color: var(--ink);
 }
 
 .page-head-action {
@@ -5080,8 +5396,9 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
 .page-title {
   margin: 0;
   font-family: var(--font-display);
-  font-size: clamp(26px, 3vw, 34px);
-  font-weight: 700;
+  font-size: clamp(34px, 4vw, 48px);
+  line-height: 1.02;
+  font-weight: 300;
   letter-spacing: -0.02em;
 }
 
@@ -5097,8 +5414,8 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
 }
 
 .appbar-actions .btn.is-active {
-  background: var(--accent-soft);
-  color: var(--moss-deep);
+  background: var(--well);
+  color: var(--ink);
 }
 
 body:not([data-tab="admin"]) .loading-overlay[data-for="admin"] {
@@ -5130,7 +5447,7 @@ body:not([data-tab="admin"]) .loading-overlay[data-for="admin"] {
   border-radius: var(--radius-pill);
   color: var(--ink-2);
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 500;
   text-decoration: none;
   transition: background var(--dur) var(--ease), color var(--dur) var(--ease);
 }
@@ -5160,9 +5477,9 @@ body:not([data-tab="admin"]) .loading-overlay[data-for="admin"] {
 
 .settings-subhead {
   margin: 22px 0 10px;
-  font-family: var(--font-display);
+  font-family: var(--font-ui);
   font-size: 16px;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .settings-subhead:first-child {
@@ -5219,7 +5536,7 @@ body:not([data-tab="admin"]) .loading-overlay[data-for="admin"] {
   color: var(--moss-mist);
   font-family: var(--font-display);
   font-size: 18px;
-  font-weight: 700;
+  font-weight: 400;
 }
 
 .profile-identity {
@@ -5233,10 +5550,8 @@ body:not([data-tab="admin"]) .loading-overlay[data-for="admin"] {
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-pill);
   color: var(--ink-3);
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-size: 12.5px;
+  font-weight: 400;
 }
 
 .role-badge.is-admin {
@@ -5269,8 +5584,8 @@ body:not([data-tab="admin"]) .loading-overlay[data-for="admin"] {
 }
 
 .session-item.is-current {
-  border-color: var(--accent-border);
-  background: var(--accent-soft);
+  border-color: var(--border-strong);
+  background: var(--surface);
 }
 
 /* Settings → Claude & AI assistants. */
@@ -5336,7 +5651,7 @@ pre.copy-value {
 .snippet-label {
   margin: 0 0 6px;
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--ink-2);
 }
 
@@ -5347,7 +5662,7 @@ pre.copy-value {
 .snippet-details summary {
   cursor: pointer;
   font-size: 13.5px;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--moss-deep);
 }
 
@@ -5366,7 +5681,7 @@ pre.copy-value {
 .new-token-title {
   margin: 0 0 8px;
   font-size: 14px;
-  font-weight: 800;
+  font-weight: 500;
   color: var(--moss-deep);
 }
 
@@ -5441,7 +5756,7 @@ pre.copy-value {
 
 .permission-row label {
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 500;
 }
 
 .permission-row p {
@@ -5529,18 +5844,18 @@ pre.copy-value {
 
 .admin-stat.is-moss {
   border-top-left-radius: 2rem;
-  background: linear-gradient(160deg, var(--accent-soft), var(--surface) 70%);
+  background: var(--surface);
 }
 
 .admin-stat.is-clay {
-  background: linear-gradient(160deg, var(--warm-soft), var(--surface) 70%);
+  background: var(--surface);
 }
 
 .admin-stat-value {
   overflow: hidden;
   font-family: var(--font-display);
   font-size: 28px;
-  font-weight: 700;
+  font-weight: 300;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
   line-height: 1.1;
@@ -5560,7 +5875,7 @@ pre.copy-value {
   display: flex;
   gap: 14px;
   font-size: 12.5px;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--ink-3);
 }
 
@@ -5630,11 +5945,10 @@ pre.copy-value {
 .admin-chart-label {
   overflow: hidden;
   color: var(--ink-3);
-  font-size: 11px;
-  font-weight: 700;
+  font-size: 12.5px;
+  font-weight: 400;
   text-align: center;
   text-overflow: clip;
-  text-transform: uppercase;
   white-space: nowrap;
 }
 
@@ -5649,7 +5963,7 @@ pre.copy-value {
   justify-content: space-between;
   gap: 12px;
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 500;
 }
 
 .admin-meter-track {
@@ -5663,11 +5977,11 @@ pre.copy-value {
   display: block;
   height: 100%;
   border-radius: var(--radius-pill);
-  background: linear-gradient(90deg, var(--moss), #7d9270);
+  background: var(--ink);
 }
 
 .admin-meter-track span.is-full {
-  background: linear-gradient(90deg, var(--clay), var(--sienna));
+  background: var(--crimson);
 }
 
 .admin-fact {
@@ -5679,7 +5993,7 @@ pre.copy-value {
   display: block;
   color: var(--ink-3);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .admin-users-panel .panel-header .history-search {
@@ -5710,10 +6024,8 @@ pre.copy-value {
   background: none;
   color: var(--ink-3);
   font: inherit;
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: var(--label-tracking);
-  text-transform: uppercase;
+  font-size: 12.5px;
+  font-weight: 400;
   cursor: pointer;
 }
 
@@ -5753,7 +6065,7 @@ pre.copy-value {
 
 .admin-table td.is-warning {
   color: var(--clay-ink);
-  font-weight: 800;
+  font-weight: 500;
 }
 
 .admin-identity {
@@ -5798,7 +6110,7 @@ pre.copy-value {
   background: var(--well);
   color: var(--ink-2);
   font-size: 11.5px;
-  font-weight: 700;
+  font-weight: 500;
 }
 
 .admin-detail {
@@ -5843,7 +6155,7 @@ pre.copy-value {
 }
 
 .admin-recent-name {
-  font-weight: 700;
+  font-weight: 500;
 }
 
 .admin-recent-meta {
@@ -5858,7 +6170,7 @@ pre.copy-value {
   align-self: center;
   color: var(--moss);
   font-family: var(--font-display);
-  font-weight: 700;
+  font-weight: 500;
 }
 
 .admin-detail-actions {
@@ -5893,7 +6205,7 @@ pre.copy-value {
 
 @media (max-width: 720px) {
   .page-head {
-    flex-wrap: wrap;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .admin-detail-stats {
@@ -5909,3 +6221,391 @@ pre.copy-value {
     display: none;
   }
 }
+
+/* ================================================================
+   10. Interaction layer
+   The styles behind src/ui/motion.view.ts, plus the pieces of motion that
+   need no script at all. Each is small and quick, and each stands down
+   under prefers-reduced-motion (the blanket rule in section 9).
+   ================================================================ */
+
+/* --- Dark mode wipe: the new theme grows as a circle from the toggle. The
+   script animates the clip; these stop the default cross-fade. --- */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-new(root) {
+  z-index: 2;
+}
+
+/* --- Hover glide: the pill that follows the pointer along the site nav. --- */
+.hover-glide {
+  position: absolute;
+  z-index: 0;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 0;
+  border-radius: var(--radius-pill);
+  background: var(--well);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    left 360ms var(--ease),
+    width 360ms var(--ease),
+    opacity 200ms ease;
+}
+
+/* --- Magnetic: the pull is set inline as `translate`; this eases it. --- */
+[data-magnetic] {
+  transition:
+    background var(--dur) var(--ease),
+    border-color var(--dur) var(--ease),
+    color var(--dur) var(--ease),
+    translate 500ms var(--ease-spring),
+    transform 260ms var(--ease);
+}
+
+[data-magnetic].is-magnetized {
+  transition:
+    background var(--dur) var(--ease),
+    border-color var(--dur) var(--ease),
+    translate 160ms var(--ease),
+    transform 260ms var(--ease);
+}
+
+/* --- Carousel: the dragged card lifts and leans with the drag. --- */
+.feature-card {
+  transition:
+    box-shadow 320ms var(--ease),
+    border-color var(--dur) var(--ease),
+    translate 320ms var(--ease-spring),
+    rotate 320ms var(--ease);
+}
+
+.feature-card.is-lifted {
+  translate: 0 -8px;
+  rotate: var(--drag-tilt, 0deg);
+  border-color: var(--border-hover);
+  box-shadow: var(--shadow-lift);
+}
+
+/* --- Reveal: landing sections settle in once, the first time they show. --- */
+.motion-ready .reveal {
+  opacity: 0;
+  transform: translateY(18px);
+  transition:
+    opacity 700ms var(--ease),
+    transform 900ms var(--ease);
+}
+
+.motion-ready .reveal.is-revealed {
+  opacity: 1;
+  transform: none;
+}
+
+.motion-ready .hero-copy > * {
+  animation: rise 900ms var(--ease) backwards;
+}
+
+.motion-ready .hero-copy > :nth-child(2) {
+  animation-delay: 80ms;
+}
+
+.motion-ready .hero-copy > :nth-child(3) {
+  animation-delay: 160ms;
+}
+
+.motion-ready .hero-visual {
+  animation: rise 1000ms var(--ease) 200ms backwards;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+
+/* --- Checkmark draw: ticking a box draws its check, stroke first. --- */
+input[type="checkbox"]:not([role="switch"]) {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  flex: none;
+  margin: 0;
+  border: 1px solid var(--border-hover);
+  border-radius: 5px;
+  background: var(--surface);
+  vertical-align: middle;
+  appearance: none;
+  cursor: pointer;
+  transition:
+    background 160ms var(--ease),
+    border-color 160ms var(--ease);
+}
+
+input[type="checkbox"]:not([role="switch"]):hover {
+  border-color: var(--ink-2);
+}
+
+input[type="checkbox"]:not([role="switch"]):checked,
+input[type="checkbox"]:not([role="switch"]):indeterminate {
+  border-color: var(--ink);
+  background: var(--ink);
+}
+
+input[type="checkbox"]:not([role="switch"])::after {
+  content: "";
+  width: 9px;
+  height: 5px;
+  margin-top: -2px;
+  border-bottom: 1.75px solid var(--bg);
+  border-left: 1.75px solid var(--bg);
+  transform: rotate(-45deg);
+  clip-path: inset(0 100% 0 0);
+}
+
+input[type="checkbox"]:not([role="switch"]):checked::after {
+  animation: check-draw 260ms var(--ease) forwards;
+}
+
+input[type="checkbox"]:not([role="switch"]):indeterminate::after {
+  width: 8px;
+  height: 0;
+  margin-top: 0;
+  border-left: 0;
+  transform: none;
+  clip-path: none;
+}
+
+/* The short stroke, then the long one: the check is drawn, not faded in.
+   Rotated -45deg, the left border is the short arm and the bottom the long. */
+@keyframes check-draw {
+  0% {
+    clip-path: polygon(0 0, 0 0, 0 100%, 0 100%);
+  }
+  40% {
+    clip-path: polygon(0 0, 30% 0, 30% 100%, 0 100%);
+  }
+  100% {
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%);
+  }
+}
+
+.hero-check path {
+  stroke-dasharray: 24;
+  stroke-dashoffset: 24;
+  animation: stroke-in 520ms var(--ease) 1500ms forwards;
+}
+
+@keyframes stroke-in {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* --- Toggle squash: the knob stretches while pressed, then lands. --- */
+.share-switch input {
+  background: var(--border-strong);
+}
+
+.share-switch input::after {
+  transition:
+    transform 320ms var(--ease-spring),
+    width 200ms var(--ease);
+}
+
+.share-switch input:active:not(:disabled)::after {
+  width: 21px;
+}
+
+.share-switch input:checked {
+  background: var(--ink);
+}
+
+.share-switch input:checked:active:not(:disabled)::after {
+  transform: translateX(11px);
+}
+
+/* --- Hold to confirm: the button fills while it is held. --- */
+[data-hold] {
+  overflow: hidden;
+  isolation: isolate;
+  touch-action: none;
+}
+
+[data-hold]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--red-soft);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 260ms var(--ease);
+}
+
+[data-hold].is-holding::before {
+  background: color-mix(in srgb, var(--red) 18%, transparent);
+  transform: scaleX(1);
+  transition: transform var(--hold-ms, 900ms) linear;
+}
+
+[data-hold].is-held {
+  animation: held 420ms var(--ease);
+}
+
+@keyframes held {
+  40% {
+    transform: scale(0.94);
+  }
+}
+
+/* --- Origin-aware menus: they grow out of the control that opened them. --- */
+.is-origin-in {
+  animation: origin-in 240ms var(--ease) both !important;
+}
+
+@keyframes origin-in {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+
+/* --- Button to progress: a busy button fills from the left like a bar,
+   eases toward the end while the work runs, and finishes the fill when it
+   is done. --- */
+.btn.was-busy {
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.btn.was-busy::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+
+.btn.is-busy::after {
+  animation: progress-run 9s cubic-bezier(0.1, 0.6, 0.2, 1) forwards;
+}
+
+.btn.is-complete::after {
+  transform: scaleX(1);
+  opacity: 0;
+  transition:
+    transform 240ms var(--ease),
+    opacity 260ms ease 240ms;
+}
+
+@keyframes progress-run {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(0.92);
+  }
+}
+
+.btn-primary.is-busy {
+  opacity: 1;
+}
+
+/* --- Skeleton handoff: a panel loading in place shows the shape of what is
+   coming (shimmering bars), and the content rises out of it. --- */
+.panel-body > .loading-overlay:not(.is-screen) {
+  place-items: start stretch;
+  align-content: start;
+  padding: 18px 22px;
+  background:
+    linear-gradient(var(--surface), var(--surface)) padding-box;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.panel-body > .loading-overlay:not(.is-screen)::before {
+  content: "";
+  display: block;
+  height: 132px;
+  border-radius: 8px;
+  background:
+    linear-gradient(90deg, transparent, color-mix(in srgb, var(--surface) 70%, transparent), transparent) 0 0 / 40% 100% no-repeat,
+    linear-gradient(var(--well), var(--well)) 0 0 / 62% 12px no-repeat,
+    linear-gradient(var(--well), var(--well)) 0 30px / 100% 12px no-repeat,
+    linear-gradient(var(--well), var(--well)) 0 60px / 84% 12px no-repeat,
+    linear-gradient(var(--well), var(--well)) 0 90px / 92% 12px no-repeat,
+    linear-gradient(var(--well), var(--well)) 0 120px / 48% 12px no-repeat;
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+
+.panel-body > .loading-overlay:not(.is-screen) .loader {
+  justify-self: start;
+  margin-top: 14px;
+}
+
+.panel-body > .loading-overlay:not(.is-screen) .loader-mark {
+  display: none;
+}
+
+.panel-body > .loading-overlay:not(.is-screen) .loader-label {
+  color: var(--ink-3);
+  font-size: 12.5px;
+  font-weight: 400;
+}
+
+@keyframes shimmer {
+  from {
+    background-position: -40% 0, 0 0, 0 30px, 0 60px, 0 90px, 0 120px;
+  }
+  to {
+    background-position: 140% 0, 0 0, 0 30px, 0 60px, 0 90px, 0 120px;
+  }
+}
+
+.is-handoff > :not(.loading-overlay) {
+  animation: handoff 480ms var(--ease) backwards;
+}
+
+@keyframes handoff {
+  from {
+    opacity: 0;
+    filter: blur(3px);
+    transform: translateY(4px);
+  }
+}
+
+/* --- Search expand: the history search is a short field until it is used. --- */
+.history-search {
+  width: 200px;
+  padding-left: 34px;
+  border-radius: var(--radius-pill);
+  background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='%238a8a84' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") no-repeat 12px center;
+  transition:
+    width 420ms var(--ease),
+    border-color var(--dur) var(--ease),
+    box-shadow var(--dur) var(--ease);
+}
+
+.history-search:focus,
+.history-search:not(:placeholder-shown) {
+  width: min(340px, 52vw);
+}
+
+/* --- Decode: shorthand resolving into a name, in the mono face. --- */
+.is-decoding {
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+  letter-spacing: -0.01em;
+}
+
