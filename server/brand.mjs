@@ -27,10 +27,10 @@ export const BRAND_COLORS = Object.freeze({
   mossMist: "#f4f1e8",
   clay: "#c2410c",
   clayInk: "#9a3412",
-  // The logo: its disc, faint ring track and the arc lifted to read on ink.
-  markDisc: "#1f6b47",
-  markTrack: "#4c8a6c",
-  markArc: "#a6e3c0"
+  // The logo: a black disc, a faint ring track and a green arc, as favicon.svg draws it.
+  markDisc: "#0e100e",
+  markTrack: "#2e312d",
+  markArc: "#6fcf9c"
 });
 
 // favicon.svg, in its own 64-unit box.

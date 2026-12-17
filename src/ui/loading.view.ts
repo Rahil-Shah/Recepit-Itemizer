@@ -11,9 +11,11 @@ namespace ReceiptRing.UI {
     return typeof window.matchMedia === "function" && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   }
 
-  // The receipt slip and its three printed lines, in the mark's 48-unit box.
-  const SLIP_PATH = "M19.5 14h9v17.5l-1.5-1.2-1.5 1.2-1.5-1.2-1.5 1.2-1.5-1.2-1.5 1.2z";
-  const LINE_PATHS = ["M21.5 18.5h5", "M21.5 22h5", "M21.5 25.5h3"];
+  // The site's receipt glyph (the 24-unit icon), scaled 1.2 and centred in the
+  // mark's 48-unit box, the same drawing as the logo in index.html and favicon.svg.
+  const RECEIPT_TRANSFORM = "translate(9.6 9.6) scale(1.2)";
+  const SLIP_PATH = "M6 3.5h12a1 1 0 0 1 1 1v15l-2.4-1.6-2.4 1.6-2.2-1.6-2.2 1.6-2.4-1.6L5 20.5v-16a1 1 0 0 1 1-1Z";
+  const LINE_PATHS = ["M8.5 8.5h7", "M8.5 12h7", "M8.5 15.5h4"];
 
   export type LoaderSize = "sm" | "md" | "lg";
 
@@ -38,7 +40,7 @@ namespace ReceiptRing.UI {
 
   /**
    * The loader's drawing: the brand mark in motion. The spending ring fills
-   * and turns round a moss disc while the receipt slip in the middle prints
+   * and turns round a black disc while the receipt slip in the middle prints
    * its lines, one after another. The animation itself lives in styles.css
    * (.loader-*). index.html's boot mark carries a copy of this drawing,
    * because it has to show before this script has run.
@@ -51,11 +53,11 @@ namespace ReceiptRing.UI {
       focusable: "false"
     });
     mark.append(
-      svg("circle", { class: "loader-track", cx: "24", cy: "24", r: "21" }),
-      svg("circle", { class: "loader-arc", cx: "24", cy: "24", r: "21", pathLength: "100" }),
-      svg("circle", { class: "loader-disc", cx: "24", cy: "24", r: "15.5" }),
-      svg("path", { class: "loader-slip", d: SLIP_PATH }),
-      ...LINE_PATHS.map((d) => svg("path", { class: "loader-line", d, pathLength: "1" }))
+      svg("circle", { class: "loader-disc", cx: "24", cy: "24", r: "24" }),
+      svg("circle", { class: "loader-track", cx: "24", cy: "24", r: "20" }),
+      svg("circle", { class: "loader-arc", cx: "24", cy: "24", r: "20", pathLength: "100" }),
+      svg("path", { class: "loader-slip", d: SLIP_PATH, transform: RECEIPT_TRANSFORM }),
+      ...LINE_PATHS.map((d) => svg("path", { class: "loader-line", d, pathLength: "1", transform: RECEIPT_TRANSFORM }))
     );
     return mark;
   }

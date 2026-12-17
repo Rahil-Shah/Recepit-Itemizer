@@ -186,8 +186,8 @@ test("every page carries the logo and the app's name, and says which page it is"
     assert.match(text, /Education expenses/);
   });
   contents.forEach((content, index) => {
-    // The logo's sage ring arc (#a6e3c0) is stroked on every page.
-    assert.match(content, /0\.65\d* 0\.89\d* 0\.75\d* SCN/, `page ${index + 1} draws the logo`);
+    // The logo's green ring arc (#6fcf9c) is stroked on every page.
+    assert.match(content, /0\.43\d* 0\.81\d* 0\.61\d* SCN/, `page ${index + 1} draws the logo`);
   });
 });
 

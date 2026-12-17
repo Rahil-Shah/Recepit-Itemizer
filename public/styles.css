@@ -23,6 +23,12 @@
   color-scheme: light;
 
   /* Warm paper with white cards on it, so surfaces read as objects. */
+  /* The logo: white disc and black receipt on light, black disc and cream receipt on dark. */
+  --logo-disc: #ffffff;
+  --logo-receipt: #0e100e;
+  --logo-track: rgba(14, 16, 14, 0.12);
+  --logo-arc: #2f9e6a;
+
   --bg: #f6f5f0;
   --surface: #ffffff;
   --surface-2: #faf9f5; /* hover, wells */
@@ -116,6 +122,11 @@
    which wipes it in from the button (see section 10). */
 :root[data-theme="dark"] {
   color-scheme: dark;
+
+  --logo-disc: #0e100e;
+  --logo-receipt: #f4f1e8;
+  --logo-track: rgba(255, 255, 255, 0.18);
+  --logo-arc: #6fcf9c;
 
   --bg: #0e100e;
   --surface: #161916;
@@ -792,11 +803,11 @@ input[type="date"].table-input {
 }
 
 .loader-track {
-  stroke: var(--sand);
+  stroke: var(--logo-track);
 }
 
 .loader-arc {
-  stroke: var(--accent);
+  stroke: var(--logo-arc);
   stroke-linecap: round;
   stroke-dasharray: 6 94;
   transform-origin: 24px 24px;
@@ -806,17 +817,21 @@ input[type="date"].table-input {
 }
 
 .loader-disc {
-  fill: var(--moss);
+  fill: var(--logo-disc);
 }
 
 .loader-slip {
-  fill: var(--bg);
+  fill: none;
+  stroke: var(--logo-receipt);
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+  stroke-linecap: round;
 }
 
 .loader-line {
   fill: none;
-  stroke: var(--moss);
-  stroke-width: 1.6;
+  stroke: var(--logo-receipt);
+  stroke-width: 1.4;
   stroke-linecap: round;
   stroke-dasharray: 1 1;
   stroke-dashoffset: 1;
@@ -1090,21 +1105,14 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
 
 /* The mark: a thin ring with a green arc round a receipt. */
 .brand-logo {
-  --accent: var(--forest-glow);
   display: grid;
   place-items: center;
   width: 34px;
   height: 34px;
   flex: none;
   border-radius: 50%;
-  background: var(--forest);
-  color: var(--on-forest);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  background: var(--logo-disc);
   transition: transform 500ms var(--ease-spring);
-}
-
-:root[data-theme="dark"] .brand-logo {
-  background: #1f6b47;
 }
 
 .brand:hover .brand-logo {

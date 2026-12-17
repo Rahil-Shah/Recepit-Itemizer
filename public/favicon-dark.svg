@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Receipt Ring">
+  <circle cx="32" cy="32" r="32" fill="#0e100e"/>
+  <g fill="none" stroke-width="3.5" transform="rotate(-90 32 32)">
+    <circle cx="32" cy="32" r="25" stroke="#ffffff" stroke-opacity="0.18"/>
+    <circle cx="32" cy="32" r="25" stroke="#6fcf9c" stroke-linecap="round" pathLength="100" stroke-dasharray="62 38"/>
+  </g>
+  <g fill="none" stroke="#f4f1e8" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" transform="translate(12.8 12.8) scale(1.6)">
+    <path d="M6 3.5h12a1 1 0 0 1 1 1v15l-2.4-1.6-2.4 1.6-2.2-1.6-2.2 1.6-2.4-1.6L5 20.5v-16a1 1 0 0 1 1-1Z"/>
+    <path d="M8.5 8.5h7M8.5 12h7M8.5 15.5h4"/>
+  </g>
+</svg>

@@ -128,6 +128,11 @@ namespace ReceiptRing.UI {
         });
         const meta = root.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
         if (meta) meta.content = dark ? "#0e100e" : "#f6f5f0";
+        // The favicon follows the theme: a white mark on light, a black one on dark.
+        root.querySelectorAll<HTMLLinkElement>("link[data-dark-href]").forEach((icon) => {
+          const href = dark ? icon.dataset.darkHref : icon.dataset.lightHref;
+          if (href && icon.getAttribute("href") !== href) icon.setAttribute("href", href);
+        });
       };
       sync();
       root.addEventListener("click", (event) => {
