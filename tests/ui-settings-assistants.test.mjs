@@ -99,7 +99,8 @@ test("creating a token shows it once, fills it into the snippets, and lists it; 
 
   ui.type("#apiTokenName", "Claude Code");
   ui.type("#apiTokenExpiry", "30");
-  ui.$("#apiTokenCanWrite").checked = false;
+  assert.equal(ui.$("#apiTokenAccess").value, "full");
+  ui.type("#apiTokenAccess", "read");
   submit(ui, "#apiTokenForm");
   await ui.waitFor(() => !ui.$("#newApiToken").classList.contains("hidden"), { message: "the new token" });
   const token = ui.text("#newApiTokenValue");
@@ -107,7 +108,7 @@ test("creating a token shows it once, fills it into the snippets, and lists it; 
   assert.ok(ui.text("#claudeCodeCommand").endsWith(`Bearer ${token}"`));
   assert.equal(JSON.parse(ui.$("#desktopConfig").textContent).mcpServers["receipt-ring"].env.RECEIPT_RING_AUTH, `Bearer ${token}`);
   assert.equal(ui.$("#apiTokenName").value, "", "the form is reset");
-  assert.ok(ui.$("#apiTokenCanWrite").checked, "corrections are on again by default");
+  assert.equal(ui.$("#apiTokenAccess").value, "full", "full control is the default again");
 
   await ui.waitFor(() => ui.$$("#apiTokenList .assistant-item").length === 1, { message: "the token list" });
   const row = ui.text("#apiTokenList .assistant-item");
@@ -166,7 +167,7 @@ test("an app connected through OAuth is listed and can be disconnected", async (
 
   const ui = await openSettings(user);
   await ui.waitFor(() => ui.$$("#connectedAppList .assistant-item").length === 1, { message: "the app" });
-  assert.match(ui.text("#connectedAppList"), /Claude.*Read & correct.*Connected/);
+  assert.match(ui.text("#connectedAppList"), /Claude.*Full control.*Connected/);
   ui.confirmAnswer = true;
   ui.click("#connectedAppList button[data-app-id]");
   await ui.waitFor(() => /Nothing connected yet/.test(ui.text("#connectedAppList")), { message: "the disconnect" });

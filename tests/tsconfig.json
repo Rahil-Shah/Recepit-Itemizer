@@ -46,6 +46,7 @@
     "../src/ui/person-filter.view.ts",
     "../src/ui/split-workspace.view.ts",
     "../src/ui/loading.view.ts",
+    "../src/ui/motion.view.ts",
     "../src/ui/dom-registry.ts",
     "../src/ui/category-prompt.view.ts"
   ]

@@ -40,6 +40,8 @@ import { registerAdminBackup, BACKUP_RATE_LIMIT } from "./admin-backup.mjs";
 import { registerAdminMetrics, ADMIN_RATE_LIMIT } from "./admin-metrics.mjs";
 import { registerReceiptShare, SHARE_RATE_LIMIT, SHARED_EDIT_RATE_LIMIT } from "./receipt-share.mjs";
 import { isVercel } from "./deployment.mjs";
+import { MAX_IMAGE_CHARS, parseImageDataUrl } from "./photos.mjs";
+import { registerAssistantPermissions } from "./assistant-permissions.mjs";
 import { registerApiTokens, TOKEN_RATE_LIMIT } from "./api-tokens.mjs";
 import { registerMcp, MCP_RATE_LIMIT, MCP_ADDRESS_RATE_LIMIT } from "./mcp.mjs";
 import {
@@ -303,6 +305,8 @@ export function createApp({ prisma, plaid }) {
     // Counted per account: creating a token needs a session anyway.
     createLimiters: [dbRateLimiter(limitStore, { bucket: "api-token", ...TOKEN_RATE_LIMIT, keyOf: (req) => req.userId })]
   });
+  // What those assistants may do on this account, area by area.
+  registerAssistantPermissions(app, requireAuth, prisma);
   // OAuth, so an app such as claude.ai can be connected with a sign-in and an
   // Allow button instead of a pasted token (see server/oauth.mjs). Registration
   // and the token endpoint are counted per address across instances as well.
@@ -414,22 +418,6 @@ export function createApp({ prisma, plaid }) {
   const MAX_AMOUNT = 1e8;
   // Must match Domain.AssignmentMode in src/domain/models.ts.
   const ASSIGNMENT_MODES = new Set(["equal", "percentage", "amount"]);
-  // Receipt photos are stored as base64. The browser downscales before sending
-  // (see ReceiptImageService), so anything beyond ~8mb of base64 (~6mb of image)
-  // is well past a legible receipt photo and gets rejected rather than stored.
-  const MAX_IMAGE_CHARS = 8 * 1024 * 1024;
-  const IMAGE_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "application/pdf"]);
-  const IMAGE_DATA_URL_RE = /^data:([a-z]+\/[a-z0-9.+-]+);base64,([A-Za-z0-9+/=]+)$/;
-
-  // Splits a data: URL into the pieces the columns hold, or returns null when it
-  // isn't an image data URL this server is willing to store.
-  function parseImageDataUrl(value) {
-    const match = IMAGE_DATA_URL_RE.exec(value);
-    if (!match) return null;
-    const [, mimeType, data] = match;
-    if (!IMAGE_MIME_TYPES.has(mimeType) || data.length === 0) return null;
-    return { mimeType, data };
-  }
 
   // Thrown from inside the save transaction to roll it back and answer 400.
   class BadRequestError extends Error {}
@@ -1673,6 +1661,12 @@ export function createApp({ prisma, plaid }) {
   // A share link is a page anyone can open, whatever the token turns out to be
   // worth. The page itself asks the API (vercel.json does the same on Vercel).
   app.get("/r/:token", (_req, res) => res.sendFile(path.join(publicDir, "shared.html")));
+  // The app's own addresses (one per tab, and the home page for a signed-in
+  // visitor) are all the one page, which reads the path to pick its view.
+  // vercel.json rewrites the same list.
+  for (const page of ["/split", "/history", "/budgets", "/settings", "/admin", "/home"]) {
+    app.get(page, (_req, res) => res.sendFile(path.join(publicDir, "index.html")));
+  }
   app.use(express.static(publicDir, { dotfiles: "ignore", index: "index.html" }));
 
   // Anything else is a page that does not exist. Vercel serves public/404.html

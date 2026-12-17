@@ -49,9 +49,9 @@ function installGlobals(window) {
 
 /**
  * Open the app as `as` (a signed-in TestClient from server.signUp), or as a
- * visitor when `as` is omitted.
+ * visitor when `as` is omitted, at `path` (default "/").
  */
-export async function openApp(server, { as = null, setup } = {}) {
+export async function openApp(server, { as = null, setup, path: pagePath = "/" } = {}) {
   const errors = [];
   const virtualConsole = new VirtualConsole();
   virtualConsole.on("jsdomError", (error) => {
@@ -61,7 +61,7 @@ export async function openApp(server, { as = null, setup } = {}) {
   });
 
   const html = readFileSync(path.join(root, "public", "index.html"), "utf8").replace(/<script[^>]*src=[^>]*><\/script>/g, "");
-  const dom = new JSDOM(html, { url: `${server.baseUrl}/`, pretendToBeVisual: true, virtualConsole });
+  const dom = new JSDOM(html, { url: `${server.baseUrl}${pagePath}`, pretendToBeVisual: true, virtualConsole });
   const { window } = dom;
   installGlobals(window);
 

@@ -106,7 +106,7 @@ test("discovery: the MCP endpoint names its authorization server, which describe
   assert.equal(resource.headers.get("access-control-allow-origin"), "*");
   assert.equal(resource.body.resource, `${server.baseUrl}/api/mcp`);
   assert.deepEqual(resource.body.authorization_servers, [server.baseUrl]);
-  assert.deepEqual(resource.body.scopes_supported, ["receipts:read", "receipts:write"]);
+  assert.deepEqual(resource.body.scopes_supported, ["receipts:read", "receipts:write", "account:full"]);
   assert.deepEqual((await request("GET", "/.well-known/oauth-protected-resource")).body, resource.body);
 
   const metadata = await request("GET", "/.well-known/oauth-authorization-server");
@@ -180,7 +180,7 @@ test("the whole flow: register, sign in, allow, exchange, call, refresh", async 
   assert.equal(tokens.headers.get("cache-control"), "no-store");
   assert.equal(tokens.body.token_type, "Bearer");
   assert.equal(tokens.body.expires_in, 3600);
-  assert.equal(tokens.body.scope, "receipts:read receipts:write");
+  assert.equal(tokens.body.scope, "receipts:read receipts:write account:full");
   assert.match(tokens.body.access_token, /^rr_oat_/);
   assert.match(tokens.body.refresh_token, /^rr_ort_/);
 
@@ -206,7 +206,7 @@ test("the whole flow: register, sign in, allow, exchange, call, refresh", async 
   const apps = await user.get("/api/connected-apps");
   assert.equal(apps.body.length, 1);
   assert.equal(apps.body[0].name, "Claude");
-  assert.deepEqual(apps.body[0].scopes, ["receipts:read", "receipts:write"]);
+  assert.deepEqual(apps.body[0].scopes, ["receipts:read", "receipts:write", "account:full"]);
   assert.equal((await server.signUp().then((other) => other.delete(`/api/connected-apps/${apps.body[0].id}`))).status, 404);
   assert.equal((await user.delete(`/api/connected-apps/${apps.body[0].id}`)).status, 204);
   assert.equal((await mcp(refreshed.body.access_token)).status, 401);

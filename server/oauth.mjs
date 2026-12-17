@@ -33,9 +33,10 @@
 import crypto from "node:crypto";
 import express from "express";
 import { generateSessionToken, hashToken } from "./crypto.mjs";
-import { isLockedOut } from "./access.mjs";
+import { isAdmin, isLockedOut } from "./access.mjs";
 import {
   ALL_SCOPES,
+  SCOPE_FULL,
   SCOPE_READ,
   SCOPE_WRITE,
   generateApiToken,
@@ -69,8 +70,12 @@ export const AUTHORIZE_RATE_LIMIT = { windowMs: 15 * 60 * 1000, max: 120, messag
 export const METADATA_RATE_LIMIT = { windowMs: 15 * 60 * 1000, max: 300, message: "Too many requests. Try again later." };
 
 const SCOPE_DESCRIPTIONS = {
-  [SCOPE_READ]: "See your receipts, their items and prices, the people you split with, and who owes what",
-  [SCOPE_WRITE]: "Correct prices, tax and items on your saved receipts, and save new receipts"
+  [SCOPE_READ]: () => "See your receipts, their items and prices, the people you split with, and who owes what",
+  [SCOPE_WRITE]: () => "Correct prices, tax, items and splits on your saved receipts, and save new receipts",
+  [SCOPE_FULL]: (admin) =>
+    "Do almost anything else you can do in the app: see receipt photos, delete receipts, create public links, and manage people, " +
+    "rent, budgets, your profile and where you are signed in" +
+    (admin ? ", plus your bank transactions and the admin tools, because this is an admin account" : "")
 };
 
 // --- Small helpers ---------------------------------------------------------------
@@ -297,28 +302,29 @@ function pageHeaders(res, nonce, formTarget) {
 }
 
 const PAGE_STYLE = `
-:root { color-scheme: light dark; --paper:#fdfcf8; --surface:#fefefa; --ink:#2c2c24; --ink2:#4a4a40; --ink3:#78786c; --moss:#5d7052; --moss-deep:#4d5e43; --mist:#f3f4f1; --border:#e6dccd; --well:#f0ebe5; --sienna:#a85448; }
-@media (prefers-color-scheme: dark) { :root { --paper:#1d1e19; --surface:#25261f; --ink:#ecebe3; --ink2:#cfcdc2; --ink3:#a3a196; --moss:#7f9672; --moss-deep:#9bb08e; --mist:#1d1e19; --border:#3a3b32; --well:#2c2d25; --sienna:#d98a7e; } }
+:root { color-scheme: light dark; --paper:#f6f5f0; --surface:#ffffff; --ink:#141413; --ink2:#4f4f4a; --ink3:#8a8a84; --primary:#141413; --on-primary:#ffffff; --accent:#1f6b47; --border:#ececea; --well:#f3f3f0; --crimson:#c8261b; }
+@media (prefers-color-scheme: dark) { :root { --paper:#0e100e; --surface:#161916; --ink:#f2f2ee; --ink2:#c4c4be; --ink3:#8d8d87; --primary:#f2f2ee; --on-primary:#0e0e0d; --accent:#6fcf9c; --border:#262624; --well:#1c1c1b; --crimson:#f07167; } }
 * { box-sizing: border-box; }
-body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; background: var(--paper); color: var(--ink); font: 16px/1.5 "Nunito", system-ui, sans-serif; }
-main { width: 100%; max-width: 440px; background: var(--surface); border: 1px solid var(--border); border-radius: 24px; padding: 28px; box-shadow: 0 10px 30px rgba(44,44,36,.08); }
-.brand { display: flex; align-items: center; gap: 10px; font-family: "Fraunces", Georgia, serif; font-weight: 600; font-size: 18px; margin-bottom: 20px; }
-.brand img { width: 32px; height: 32px; }
-h1 { font-family: "Fraunces", Georgia, serif; font-weight: 600; font-size: 24px; line-height: 1.25; margin: 0 0 8px; }
+body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; background: var(--paper); color: var(--ink); font: 15px/1.55 "Geist", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { width: 100%; max-width: 440px; background: var(--surface); border: 1px solid var(--border); border-radius: 24px; padding: 32px; box-shadow: 0 1px 2px rgba(23,26,22,.04), 0 14px 36px -18px rgba(23,26,22,.2); }
+.brand { display: flex; align-items: center; gap: 10px; font-family: "Newsreader", Georgia, serif; font-weight: 400; font-size: 20px; margin-bottom: 24px; }
+.brand img { width: 28px; height: 28px; }
+h1 { font-family: "Newsreader", Georgia, serif; font-weight: 300; font-size: 30px; line-height: 1.15; letter-spacing: -0.015em; margin: 0 0 10px; }
 p { margin: 0 0 14px; color: var(--ink2); }
-.who { padding: 10px 14px; border-radius: 14px; background: var(--well); font-size: 14px; margin-bottom: 16px; word-break: break-word; }
-ul { margin: 0 0 18px; padding-left: 20px; color: var(--ink2); }
+.who { padding: 10px 14px; border-radius: 10px; background: var(--well); font-size: 14px; margin-bottom: 16px; word-break: break-word; }
+ul { margin: 0 0 20px; padding-left: 20px; color: var(--ink2); }
 li { margin-bottom: 6px; }
-.host { font-weight: 800; color: var(--ink); overflow-wrap: anywhere; }
+.host { font-weight: 500; color: var(--ink); overflow-wrap: anywhere; }
 .actions { display: flex; gap: 10px; flex-wrap: wrap; }
-button, .button { flex: 1 1 140px; min-height: 44px; border-radius: 999px; border: 1px solid var(--border); background: transparent; color: var(--ink); font: 700 15px "Nunito", system-ui, sans-serif; cursor: pointer; text-align: center; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
-button.primary { background: var(--moss); border-color: var(--moss); color: var(--mist); }
-button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid var(--moss); outline-offset: 2px; }
-label { display: block; font-weight: 700; font-size: 14px; margin: 0 0 6px; }
-input { width: 100%; min-height: 44px; padding: 10px 14px; margin-bottom: 14px; border-radius: 14px; border: 1px solid var(--border); background: var(--paper); color: var(--ink); font: inherit; }
-.error { color: var(--sienna); font-weight: 700; min-height: 1.5em; }
+button, .button { flex: 1 1 140px; min-height: 44px; border-radius: 999px; border: 1px solid var(--border); background: transparent; color: var(--ink); font: 500 15px "Geist", system-ui, sans-serif; cursor: pointer; text-align: center; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; transition: transform .15s ease; }
+button:active, .button:active { transform: scale(.97); }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+label { display: block; font-weight: 500; font-size: 13px; color: var(--ink2); margin: 0 0 6px; }
+input { width: 100%; min-height: 44px; padding: 10px 14px; margin-bottom: 14px; border-radius: 10px; border: 1px solid var(--border); background: var(--paper); color: var(--ink); font: inherit; }
+.error { color: var(--crimson); font-weight: 500; min-height: 1.5em; }
 .fine { font-size: 13px; color: var(--ink3); margin-top: 16px; }
-a { color: var(--moss-deep); }
+a { color: var(--ink); }
 `;
 
 function page(nonce, title, body, script = "") {
@@ -331,7 +337,7 @@ function page(nonce, title, body, script = "") {
 <meta name="referrer" content="no-referrer">
 <title>${escapeHtml(title)} · Receipt Ring</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" nonce="${nonce}" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Nunito:wght@400;700;800&display=swap">
+<link rel="stylesheet" nonce="${nonce}" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500&family=Newsreader:opsz,wght@6..72,300..400&display=swap">
 <style nonce="${nonce}">${PAGE_STYLE}</style>
 </head>
 <body>
@@ -374,7 +380,8 @@ function consentPage(res, request, session) {
   const target = new URL(request.redirectUri);
   pageHeaders(res, nonce, target.origin);
   const who = session.user.name ? `${session.user.name} (${session.user.email})` : session.user.email;
-  const scopes = request.scopes.map((scope) => `<li>${escapeHtml(SCOPE_DESCRIPTIONS[scope])}</li>`).join("");
+  const scopes = request.scopes.map((scope) => `<li>${escapeHtml(SCOPE_DESCRIPTIONS[scope](isAdmin(session.user.email)))}</li>`).join("");
+  const full = request.scopes.includes(SCOPE_FULL);
   res.send(
     page(
       nonce,
@@ -392,7 +399,11 @@ ${hiddenFields(request)}
 <button type="submit" name="decision" value="allow" class="primary">Allow</button>
 </div>
 </form>
-<p class="fine">You can disconnect it at any time under Settings → Claude &amp; AI assistants. It never sees your password or receipt photos.</p>`
+<p class="fine">${
+        full
+          ? "You choose what it may do, area by area, under Settings → Assistant permissions, and can disconnect it at any time. It never sees your password."
+          : "You can disconnect it at any time under Settings → Claude &amp; AI assistants. It never sees your password or receipt photos."
+      }</p>`
     )
   );
 }

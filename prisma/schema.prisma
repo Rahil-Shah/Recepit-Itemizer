@@ -7,27 +7,31 @@ datasource db {
 }
 
 model User {
-  id                  String           @id @default(cuid())
-  email               String           @unique
-  name                String?
-  passwordHash        String?
+  id                   String           @id @default(cuid())
+  email                String           @unique
+  name                 String?
+  passwordHash         String?
   // Optional per-user Gemini API key, stored encrypted at rest (AES-256-GCM:
   // ciphertext + iv + auth tag) exactly like Plaid tokens. Never returned to
   // the browser; when unset, the server falls back to the shared .env key.
-  geminiKeyCiphertext String?
-  geminiKeyIv         String?
-  geminiKeyAuthTag    String?
-  receipts            Receipt[]
-  sessions            Session[]
-  bankConnections     BankConnection[]
-  accountPeople       AccountPerson[]
-  rentEntries         RentEntry[]
-  itemAliases         ItemAlias[]
-  apiTokens           ApiToken[]
-  oauthCodes          OAuthCode[]
-  oauthGrants         OAuthGrant[]
-  createdAt           DateTime         @default(now())
-  updatedAt           DateTime         @updatedAt
+  geminiKeyCiphertext  String?
+  geminiKeyIv          String?
+  geminiKeyAuthTag     String?
+  // What AI assistants may do on this account, per area of the app (see
+  // server/assistant-permissions.mjs). Null, and any area left out, means
+  // everything.
+  assistantPermissions Json?
+  receipts             Receipt[]
+  sessions             Session[]
+  bankConnections      BankConnection[]
+  accountPeople        AccountPerson[]
+  rentEntries          RentEntry[]
+  itemAliases          ItemAlias[]
+  apiTokens            ApiToken[]
+  oauthCodes           OAuthCode[]
+  oauthGrants          OAuthGrant[]
+  createdAt            DateTime         @default(now())
+  updatedAt            DateTime         @updatedAt
 
   @@map("users")
 }

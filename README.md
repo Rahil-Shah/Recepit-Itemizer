@@ -42,7 +42,7 @@ To use the advanced AI features of Gemini for parsing receipt items, the applica
 - **Smart Categorization**: Categorize receipt items (Dining, Groceries, Travel, etc.) and save defaults for specific items. Receipt category defaults to **Groceries**.
 - **Saved History (Postgres)**: Save a split to a Postgres database and review previous receipts, items, prices, and per-person splits under the **History** tab. Marked something wrong? **Edit in Split** reopens a saved receipt in the Split tab with its assignments, food flags, and item names, and **Save changes** updates it in place — it keeps its photo, its budget month, and any linked bank transaction.
 - **Filter a receipt by person**: Every saved receipt with a split shows a row of names in **History**. Click one to see only what that person bought: each item with their share of it, how it was split (`Split evenly · 3 people`, `Split by % · 40%`, `Custom amount`, `Not split`), their share of the tax and their total. **Everyone** brings the full list back. The amounts come from the same calculator as the Split tab, so they add up to what the split says that person owes.
-- **Connect Claude (MCP)**: add Receipt Ring to Claude as a connector, attach a photo of a receipt, and Claude checks it against the saved copy and corrects the prices you agree to. It also answers questions such as who owes what, what one person had, or what an item cost. See [Connecting Claude](#-connecting-claude-mcp).
+- **Connect Claude (MCP)**: add Receipt Ring to Claude as a connector, attach a photo of a receipt, and Claude checks it against the saved copy and corrects the prices you agree to. It also answers questions such as who owes what, what one person had, or what an item cost, and can do almost anything else you can do in the app: splits, share links, rent, budgets, the bank and the admin tools. Each person sets how far assistants may go, area by area, in their own Settings. See [Connecting Claude](#-connecting-claude-mcp).
 - **Share links**: **Share** on a saved receipt creates a link anyone can open, with or without an account, for as long as you choose (1 minute to 30 days).
   - The page at `/r/<token>` shows the items, totals, who owes what and the same filter by person. It never shows the photo, your email, the bank transaction, or lines you marked ignored.
   - Turn on **Allow editing** and whoever holds the link can also change the store name, items, prices, tax and who is on each item. They can only pick people already on the receipt. Food flags, the category, the photo and any linked bank transaction stay out of reach. If two people edit at once, the second is told to reload rather than overwriting the first.
@@ -101,6 +101,7 @@ backed by a transaction all answer 403 for a non-admin, whatever the page shows.
 - **Claude & AI assistants**: the connection URL and how to add it to Claude, personal access tokens
   for Claude Code and other tools, and the apps connected through OAuth. See
   [Connecting Claude](#-connecting-claude-mcp).
+- **Assistant permissions**: what those assistants may do on this account, area by area.
 - **Gemini**: the personal API key (write-only from the browser) and the model.
 - **Preferences**: the tab the app opens on and the category new receipts start in, kept on the device.
 - **Your data**: the full export (every photo plus a CSV of every transaction).
@@ -187,25 +188,70 @@ with the token.
 
 ### What Claude can do
 
-| Tool | Access | What it does |
+| Tool | Level it needs | What it does |
 | --- | --- | --- |
-| `list_receipts` | read | Saved receipts, newest first, filtered by store, dates, total or a person on them |
-| `get_receipt` | read | One receipt: every item, each person's share, who owes what with tax, and whether the items add up to the saved totals |
-| `search_items` | read | Find an item across receipts by name, as printed or as identified, or by item code |
-| `list_people` | read | The people you split with |
-| `person_summary` | read | Everything one person had, with their share and tax, per receipt and in total |
-| `who_owes_what` | read | Totals per person across receipts |
-| `compare_receipt` | read | Pairs the items Claude read off a photo with the saved lines (item code, then label, then a similar label) and reports price differences, missing items and totals. Changes nothing |
-| `update_receipt` | write | Applies the corrections you agree to: prices, tax, store name, added or ignored items. Subtotal and total are recalculated the way the app saves them, and splits follow the new prices |
-| `create_receipt` | write | Saves a receipt that is not there yet, split between named people |
+| **Receipts** | | |
+| `list_receipts` | view | Saved receipts, newest first, filtered by store, dates, total or a person on them |
+| `get_receipt` | view | One receipt: every item, each person's share, who owes what with tax, and whether the items add up to the saved totals |
+| `search_items` | view | Find an item across receipts by name, as printed or as identified, or by item code |
+| `list_people` | view | The people you split with |
+| `person_summary` | view | Everything one person had, with their share and tax, per receipt and in total |
+| `who_owes_what` | view | Totals per person across receipts |
+| `compare_receipt` | view | Pairs the items Claude read off a photo with the saved lines (item code, then label, then a similar label) and reports price differences, missing items and totals. Changes nothing |
+| `update_receipt` | edit | Applies the changes you agree to: prices, tax, store name, category, labels, names, food flags, who each item is split between, and added, ignored or removed items. Subtotal and total are recalculated the way the app saves them |
+| `create_receipt` | edit | Saves a receipt that is not there yet, split between named people |
+| `get_receipt_photo`, `set_receipt_photo` | view, edit | See the saved photo, replace it or take it off |
+| `delete_receipt` | full | Deletes a receipt |
+| **People** | | |
+| `add_person`, `remove_person` | edit, full | The people you split with |
+| **Share links** | | |
+| `list_share_links` | view | A receipt's live public links |
+| `create_share_link`, `update_share_link`, `stop_sharing` | full | Make, change and end them |
+| **Item names** | | |
+| `list_item_names` | view | Names you confirmed for receipt shorthand |
+| `save_item_name`, `forget_item_name`, `identify_items` | full | Save and forget them, and look items up with Gemini |
+| **Rent and education expenses** | | |
+| `education_expenses`, `export_education_expenses`, `get_rent_photo` | view | Food and rent totals, a download link for the PDF or spreadsheet, and proofs of payment |
+| `add_rent`, `update_rent`, `delete_rent` | edit, edit, full | Rent payments |
+| **Budget** | | |
+| `spending_summary` | view | Spending by month and category, the same figures as the Budget tab |
+| `categorize_month` | full | Re-sorts a month with Gemini |
+| **Bank** (admin accounts) | | |
+| `list_banks`, `list_transactions`, `export_spending` | view | Linked banks, transactions, and a download link for the CSV |
+| `sync_bank`, `set_transaction_food`, `link_receipt`, `unlink_receipt` | edit | Import transactions, flag them as food, attach receipts |
+| `disconnect_bank` | full | Unlinks a bank and deletes its transactions |
+| **Account** | | |
+| `get_account` | view | Profile, sign-ins, Gemini status and connected assistants |
+| `update_profile` | edit | Display name |
+| `sign_out_everywhere`, `disconnect_assistant`, `remove_gemini_key` | full | |
+| **Admin tools** (admin accounts) | | |
+| `admin_overview`, `admin_list_accounts`, `admin_get_account` | view | What the Admin page shows |
+| `admin_sign_out_account` | full | Signs an account out |
 
 The account owner is assumed to have paid each receipt, so everyone else's share is what they owe.
-Claude reads the photo itself; the photo is never sent to Receipt Ring.
+When checking a photo you attach, Claude reads it itself; that photo is not sent to Receipt Ring.
+
+### Choosing what it may do
+
+**Settings → Assistant permissions** lists those areas, each set to *Off*, *View only*, *View and change*
+or *Full control*. The choice belongs to the account, so everyone with an account sets their own, and it
+applies at once to every assistant connected to it. Everything starts at *Full control*. An area that is
+off disappears from Claude's tool list, and a call to one of its tools is refused with the reason.
+
+This sits on top of what the connection was approved for. A connection holds `receipts:read`,
+`receipts:write` or `account:full`, and a tool runs only if both allow it. Everything outside reading and
+correcting receipts needs `account:full`, so an app connected before that scope existed keeps what you
+gave it then: disconnect it and connect it again to give it more.
+
+Some things no setting opens to an assistant: changing your password, deleting the account or saving a
+Gemini key (each would put a secret in a chat), changing these permissions or creating a token (it could
+raise its own access), and linking a new bank (Plaid needs you in a browser). The ZIP exports and the
+database backup are put together in the browser, so they stay in Settings.
 
 ### Security
 
 - **Two ways in, both only for `/api/mcp`.** A personal access token (`rr_pat_…`, expiring after 7 to
-  365 days, read-only or with corrections) or an OAuth access token. Neither opens any other route, and
+  365 days, with the access you pick) or an OAuth access token. Neither opens any other route, and
   a session cookie never opens the MCP endpoint, so a web page cannot drive it with a visitor's session.
   A request from a web page on another origin is refused unless it is listed in `CORS_ORIGINS`.
 - **Only hashes are stored** for tokens, refresh tokens, authorization codes and client secrets. A new
@@ -217,6 +263,11 @@ Claude reads the photo itself; the photo is never sent to Receipt Ring.
   presented a second time revokes the whole grant. The consent page names the app, your account and
   the site you will be sent back to, cannot be framed, runs under a nonce-based CSP, and its form is
   tied to your session and the exact request.
+- **Tools run the app's own routes.** Anything beyond receipts goes through the same route the page uses
+  (`server/internal-request.mjs`), as the account the token belongs to, so validation, ownership, the
+  admin check and the limits are the same. A request from the network cannot pass for one of these.
+- **Permissions are checked on every call**, not only when listing tools, and cover side doors: a share
+  link cannot open a receipt the assistant may not see, and totals leave out the bank when it is off.
 - **Edits cannot overwrite each other.** `update_receipt` carries the version Claude read; if the
   receipt changed since (in the app, through a share link, or another chat), nothing is written.
   Everything is scoped to your account in the query itself, so another account's receipt reads as "not

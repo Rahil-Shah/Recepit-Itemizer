@@ -14,16 +14,16 @@ namespace ReceiptRing.Services {
   // The budget categories the Gemini pass can choose (server/budget-categorize.mjs)
   // that are not item categories, coloured to sit with the built-in palette.
   const BUDGET_COLORS: Record<string, string> = {
-    Travel: "#4f8a8b",
-    Shopping: "#c47a5a",
-    Utilities: "#8a9a5b",
-    Subscriptions: "#7d6ba8",
-    Education: "#b5935a",
-    Fees: "#a85448"
+    Travel: "#4c9a8a",
+    Shopping: "#c77d93",
+    Utilities: "#5f6f7a",
+    Subscriptions: "#7d9b5a",
+    Education: "#b08968",
+    Fees: "#c8261b"
   };
 
   // Fallback colors for categories that aren't part of the built-in palette.
-  const FALLBACK_COLORS = ["#7cc4ff", "#f0a6ca", "#c3b1e1", "#ffd6a5", "#9ee7c0", "#e8998d"];
+  const FALLBACK_COLORS = ["#c08552", "#8a8a84", "#6b8f71", "#2f9e8f", "#e08a5d", "#9bb0c4"];
 
   // Map assorted Plaid / receipt category strings onto our display buckets.
   const CATEGORY_ALIASES: Record<string, string> = {
@@ -170,8 +170,10 @@ namespace ReceiptRing.Services {
       if (!raw) return "Other";
       const key = raw.trim().toLowerCase();
       if (CATEGORY_ALIASES[key]) return CATEGORY_ALIASES[key];
-      // Title-case an unknown category so it still reads nicely.
-      return key.charAt(0).toUpperCase() + key.slice(1);
+      // Sentence-case an unknown category so it still reads nicely: bank
+      // feeds send codes like TRANSFER_OUT, which become "Transfer out".
+      const words = key.replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
+      return words.charAt(0).toUpperCase() + words.slice(1);
     }
 
     private color(name: string): string {

@@ -2,7 +2,7 @@ namespace ReceiptRing.Config {
   export const CATEGORIES: readonly Domain.Category[] = [
     {
       name: "Groceries",
-      color: "#5d7052",
+      color: "#3c9a6a",
       keywords: [
         "apple",
         "banana",
@@ -38,7 +38,7 @@ namespace ReceiptRing.Config {
     },
     {
       name: "Dining",
-      color: "#c18c5d",
+      color: "#e07a4f",
       keywords: [
         "coffee",
         "latte",
@@ -66,7 +66,7 @@ namespace ReceiptRing.Config {
     },
     {
       name: "Home",
-      color: "#d4b060",
+      color: "#4a7f9c",
       keywords: [
         "detergent",
         "soap",
@@ -93,7 +93,7 @@ namespace ReceiptRing.Config {
     },
     {
       name: "Health",
-      color: "#9a8bc0",
+      color: "#d36b8a",
       keywords: [
         "vitamin",
         "pharmacy",
@@ -116,7 +116,7 @@ namespace ReceiptRing.Config {
     },
     {
       name: "Transport",
-      color: "#5f7e9b",
+      color: "#5aa2b0",
       keywords: [
         "fuel",
         "gas",
@@ -139,7 +139,7 @@ namespace ReceiptRing.Config {
     },
     {
       name: "Personal",
-      color: "#b8788a",
+      color: "#9c7b5b",
       keywords: [
         "shirt",
         "socks",
@@ -160,7 +160,7 @@ namespace ReceiptRing.Config {
     },
     {
       name: "Entertainment",
-      color: "#7fa7a3",
+      color: "#b85c4a",
       keywords: [
         "movie",
         "book",
@@ -179,7 +179,7 @@ namespace ReceiptRing.Config {
     },
     {
       name: "Other",
-      color: "#a9a196",
+      color: "#a8a497",
       keywords: []
     }
   ];

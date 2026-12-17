@@ -38,16 +38,16 @@ test("the loader mark is the brand's ring round a receipt slip", () => {
   assert.equal(mark.getAttribute("viewBox"), "0 0 48 48");
   assert.equal(mark.getAttribute("aria-hidden"), "true");
   assert.deepEqual(classesOf(mark), [
+    "loader-disc",
     "loader-track",
     "loader-arc",
-    "loader-disc",
     "loader-slip",
     "loader-line",
     "loader-line",
     "loader-line"
   ]);
   // The arc and the lines animate their dashes against these lengths.
-  assert.equal(mark.children[1].getAttribute("pathLength"), "100");
+  assert.equal(mark.children[2].getAttribute("pathLength"), "100");
   assert.ok(mark.children.slice(4).every((line) => line.getAttribute("pathLength") === "1"));
 });
 

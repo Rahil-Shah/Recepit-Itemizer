@@ -1,5 +1,23 @@
 namespace ReceiptRing.App {
   type TabName = "receipts" | "history" | "budgeting" | "settings" | "admin";
+  // How a tab change touches the address bar: a new entry, an in-place
+  // rewrite (the first load), or nothing (the browser's own Back/Forward).
+  type HistoryMode = "push" | "replace" | "none";
+
+  /** Each tab's address, so a view can be linked, reloaded and gone Back to. */
+  export const TAB_PATHS: Readonly<Record<TabName, string>> = {
+    receipts: "/split",
+    history: "/history",
+    budgeting: "/budgets",
+    settings: "/settings",
+    admin: "/admin"
+  };
+
+  export function tabFromPath(pathname: string): TabName | null {
+    const path = pathname.replace(/\/+$/, "") || "/";
+    const match = (Object.keys(TAB_PATHS) as TabName[]).find((tab) => TAB_PATHS[tab] === path);
+    return match ?? null;
+  }
   type ReceiptLinkFilter = "unlinked" | "linked" | "all";
 
   /** What the Settings and Admin pages need from the rest of the app. */
@@ -160,7 +178,16 @@ namespace ReceiptRing.App {
       const preferences = this.preferencesService.load();
       this.setReceiptCategory(preferences.defaultCategory);
       this.render();
-      if (preferences.startTab !== "receipts") this.switchTab(preferences.startTab);
+      // The address wins over the start-tab preference: /history opens
+      // History. Anything else ("/", "/home") opens the preferred tab.
+      const linked = tabFromPath(window.location.pathname);
+      const first = linked ?? preferences.startTab;
+      if (first === "settings") {
+        this.openSettings("replace");
+      } else {
+        this.switchTab(first, "replace");
+      }
+      window.addEventListener("popstate", () => this.followAddress());
       void this.initGeminiSettings();
       void this.loadPeople();
       void this.refreshRecentReceipts();
@@ -336,10 +363,33 @@ namespace ReceiptRing.App {
       });
     }
 
-    private switchTab(tab: TabName): void {
+    /** The path of the tab showing now, for main.ts's way back from /home. */
+    currentPath(): string {
+      return TAB_PATHS[(document.body.dataset.tab as TabName) || this.lastMainTab] ?? TAB_PATHS.receipts;
+    }
+
+    /** Back/Forward moved the address: show the tab it names. */
+    private followAddress(): void {
+      if (document.body.dataset.auth !== "user" || window.location.pathname === "/home") return;
+      const tab = tabFromPath(window.location.pathname) ?? this.lastMainTab;
+      if (tab === document.body.dataset.tab) return;
+      if (tab === "settings") {
+        this.openSettings("none");
+      } else {
+        this.switchTab(tab, "none");
+      }
+    }
+
+    private switchTab(tab: TabName, mode: HistoryMode = "push"): void {
       if (tab === "admin" && !this.isAdmin) tab = "settings";
       if (tab !== "settings" && tab !== "admin") this.lastMainTab = tab;
       document.body.dataset.tab = tab;
+      const path = TAB_PATHS[tab];
+      if (mode === "replace") {
+        history.replaceState({ tab }, "", path + window.location.search + window.location.hash);
+      } else if (mode === "push" && window.location.pathname !== path) {
+        history.pushState({ tab }, "", path);
+      }
       this.elements.tabButtons.forEach((button) => {
         button.classList.toggle("is-active", button.dataset.tab === tab);
       });
@@ -1078,7 +1128,7 @@ namespace ReceiptRing.App {
       }
     }
 
-    private openSettings(): void {
+    private openSettings(mode: HistoryMode = "push"): void {
       this.elements.deleteAccountPassword.value = "";
       this.elements.deleteAccountStatus.textContent = "";
       // The key is write-only from the browser's side: never prefill the field.
@@ -1092,7 +1142,7 @@ namespace ReceiptRing.App {
       this.elements.geminiModel.value = localStorage.getItem("gemini_model") || "gemini-3.5-flash-lite";
       this.renderGeminiKeyStatus();
       // Even when Settings is already open: pressing it again refreshes it.
-      this.switchTab("settings");
+      this.switchTab("settings", mode);
     }
 
     /** Settings, scrolled to the Gemini key: where a missing key sends you. */
@@ -1741,7 +1791,7 @@ namespace ReceiptRing.App {
       this.splitWorkspaceView.renderHistory(
         this.elements.historyList,
         receipts,
-        (receipt) => void this.deleteReceipt(receipt),
+        (receipt, confirmed) => this.deleteReceipt(receipt, confirmed),
         (receiptId, lineId, isFood) => void this.updateLineFood(receiptId, lineId, isFood),
         // Attaching a receipt to a bank transaction is a bank feature, so a
         // regular account gets no link buttons rather than ones that 403.
@@ -1787,20 +1837,28 @@ namespace ReceiptRing.App {
       );
     }
 
-    private async deleteReceipt(receipt: Services.SavedReceiptSummary): Promise<void> {
+    /**
+     * `confirmed` is a completed press-and-hold on the button, which is its
+     * own confirmation; a plain click still asks. Resolves whether the
+     * receipt was deleted, so the card can come back if it was not.
+     */
+    private async deleteReceipt(receipt: Services.SavedReceiptSummary, confirmed = false): Promise<boolean> {
       const label = receipt.storeName || "this receipt";
-      if (!window.confirm(`Delete ${label}? This can't be undone.`)) {
-        return;
+      if (!confirmed && !window.confirm(`Delete ${label}? This can't be undone.`)) {
+        return false;
       }
       try {
         await this.receiptApiService.remove(receipt.id);
         // The copy open in Split would otherwise save back to a receipt that
         // no longer exists.
         if (this.editingReceipt?.id === receipt.id) this.clearReceipt();
+        if (confirmed) this.notificationService.success(`Deleted ${label}.`);
         await this.loadHistory();
+        return true;
       } catch (error) {
         const message = error instanceof Error ? error.message : "Please try again.";
         this.notificationService.error(`Couldn't delete receipt. ${message}`);
+        return false;
       }
     }
 

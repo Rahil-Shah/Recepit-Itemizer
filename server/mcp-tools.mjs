@@ -19,24 +19,38 @@
 // on, so it cannot overwrite a change made in the meantime (in the app, or
 // through a share link).
 //
-// Arguments are checked here, field by field, against the same limits the
-// REST routes apply. A bad argument comes back as a tool error the model can
-// read and correct, not as a protocol error.
+// Arguments are checked field by field (server/mcp-args.mjs) against the same
+// limits the REST routes apply. The tools for everything that is not reading or
+// correcting a receipt are in server/mcp-control-tools.mjs, and
+// server/mcp-registry.mjs decides which of them a connection may use.
 
 import { ensureSelfPerson } from "./people.mjs";
 import { calculateSplit, personBreakdown, describeSplit } from "./split.mjs";
 import { maxReceiptsPerUser } from "./access.mjs";
-import { normalizeStoredItemCode } from "./identification.mjs";
+import { identificationFields, normalizeStoredItemCode } from "./identification.mjs";
 import { SCOPE_READ, SCOPE_WRITE } from "./api-tokens.mjs";
-
-/** A problem with the call that the assistant can fix, shown to it as-is. */
-export class ToolError extends Error {}
+import {
+  MAX_AMOUNT,
+  ToolError,
+  amount,
+  bool,
+  checkKeys,
+  choice,
+  dateRange,
+  day,
+  fromCents,
+  id,
+  integer,
+  isPlainObject,
+  list,
+  text,
+  toCents,
+  toNumber
+} from "./mcp-args.mjs";
 
 // Same ceilings as a receipt saved through the REST API (server/app.mjs).
 const MAX_LINES = 500;
 const MAX_ASSIGNMENTS = 5000;
-const MAX_TEXT = 200;
-const MAX_AMOUNT = 1e8;
 const MAX_PEOPLE_PER_ACCOUNT = 10;
 const MAX_PEOPLE_PER_ITEM = 20;
 const MAX_LIST = 50;
@@ -50,99 +64,9 @@ const SELF_NAMES = new Set(["me", "myself", "i", "you", "self", "owner"]);
 // on a slow connection could exceed.
 const TRANSACTION_OPTIONS = { timeout: 20_000, maxWait: 10_000 };
 
-// --- Arguments ---------------------------------------------------------------
-
-const isPlainObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
-const toNumber = (value) => (value === null || value === undefined ? null : Number(value));
-const toCents = (value) => Math.round(Number(value) * 100);
-const fromCents = (cents) => cents / 100;
-const day = (date) => date.toISOString().slice(0, 10);
-
-function checkKeys(object, allowed, where) {
-  for (const key of Object.keys(object)) {
-    if (!allowed.includes(key)) {
-      throw new ToolError(`Unknown argument "${key}"${where ? ` in ${where}` : ""}. Allowed: ${allowed.join(", ")}.`);
-    }
-  }
-}
-
-function text(value, name, { required = false, max = MAX_TEXT } = {}) {
-  if (value === undefined || value === null) {
-    if (required) throw new ToolError(`${name} is required.`);
-    return null;
-  }
-  if (typeof value !== "string") throw new ToolError(`${name} must be a string.`);
-  // toWellFormed: a lone surrogate would make Postgres refuse the row.
-  const cleaned = value.toWellFormed().replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim();
-  if (!cleaned) {
-    if (required) throw new ToolError(`${name} must not be empty.`);
-    return null;
-  }
-  if (cleaned.length > max) throw new ToolError(`${name} must be at most ${max} characters.`);
-  return cleaned;
-}
-
-function amount(value, name, { required = false } = {}) {
-  if (value === undefined || value === null) {
-    if (required) throw new ToolError(`${name} is required.`);
-    return null;
-  }
-  if (typeof value !== "number" || !Number.isFinite(value) || Math.abs(value) >= MAX_AMOUNT) {
-    throw new ToolError(`${name} must be a number (dollars and cents, e.g. 3.49).`);
-  }
-  return Math.round(value * 100) / 100;
-}
-
-function integer(value, name, { min, max, fallback }) {
-  if (value === undefined || value === null) return fallback;
-  if (!Number.isInteger(value) || value < min || value > max) {
-    throw new ToolError(`${name} must be a whole number from ${min} to ${max}.`);
-  }
-  return value;
-}
-
-function bool(value, name, fallback = false) {
-  if (value === undefined || value === null) return fallback;
-  if (typeof value !== "boolean") throw new ToolError(`${name} must be true or false.`);
-  return value;
-}
-
-function list(value, name, { required = false, max }) {
-  if (value === undefined || value === null) {
-    if (required) throw new ToolError(`${name} is required.`);
-    return [];
-  }
-  if (!Array.isArray(value)) throw new ToolError(`${name} must be a list.`);
-  if (required && value.length === 0) throw new ToolError(`${name} must not be empty.`);
-  if (value.length > max) throw new ToolError(`${name} can hold at most ${max} entries.`);
-  return value;
-}
-
-function id(value, name) {
-  if (typeof value !== "string" || !/^[\w-]{1,64}$/.test(value)) throw new ToolError(`${name} must be an id from Receipt Ring.`);
-  return value;
-}
-
-/** "2026-03-01" as the start (or, with endOfDay, the end) of that UTC day. */
-function dateArg(value, name, { endOfDay = false } = {}) {
-  if (value === undefined || value === null) return null;
-  const match = typeof value === "string" ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(value) : null;
-  const date = match ? new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]))) : null;
-  if (!date || day(date) !== value) throw new ToolError(`${name} must be a date written YYYY-MM-DD.`);
-  return endOfDay ? new Date(date.getTime() + 24 * 60 * 60 * 1000 - 1) : date;
-}
-
-function dateRange(args) {
-  const from = dateArg(args.from, "from");
-  const to = dateArg(args.to, "to", { endOfDay: true });
-  if (from && to && from > to) throw new ToolError("from must be on or before to.");
-  if (!from && !to) return undefined;
-  return { ...(from ? { gte: from } : {}), ...(to ? { lte: to } : {}) };
-}
-
 // --- Reading receipts --------------------------------------------------------
 
-const receiptSelect = {
+export const receiptSelect = {
   id: true,
   storeName: true,
   category: true,
@@ -173,7 +97,7 @@ const receiptSelect = {
 };
 
 /** A stored receipt as plain numbers and ids, ready for the split. */
-function normalizeReceipt(receipt) {
+export function normalizeReceipt(receipt) {
   return {
     id: receipt.id,
     storeName: receipt.storeName,
@@ -207,13 +131,13 @@ function normalizeReceipt(receipt) {
   };
 }
 
-async function loadReceipt(ctx, receiptId, client = ctx.prisma) {
+export async function loadReceipt(ctx, receiptId, client = ctx.prisma) {
   const receipt = await client.receipt.findFirst({ where: { id: receiptId, userId: ctx.userId }, select: receiptSelect });
   if (!receipt) throw new ToolError(`No receipt with id ${receiptId}. Use list_receipts to find it.`);
   return normalizeReceipt(receipt);
 }
 
-const splitOf = (receipt) => calculateSplit(receipt.people, receipt.lines, receipt.tax ?? 0);
+export const splitOf = (receipt) => calculateSplit(receipt.people, receipt.lines, receipt.tax ?? 0);
 
 function sumOfItems(lines) {
   return fromCents(lines.filter((line) => !line.ignored).reduce((sum, line) => sum + toCents(line.amount), 0));
@@ -293,7 +217,7 @@ function receiptSummary(receipt) {
 }
 
 /** The account's people; "me" and its variants mean the owner. */
-async function findPerson(ctx, value, name) {
+export async function findPerson(ctx, value, name) {
   const wanted = text(value, name, { required: true });
   if (SELF_NAMES.has(wanted.toLowerCase())) return ensureSelfPerson(ctx.prisma, ctx.userId);
   const people = await ctx.prisma.accountPerson.findMany({ where: { userId: ctx.userId }, orderBy: { name: "asc" } });
@@ -463,12 +387,6 @@ function scannedItems(value) {
 
 // --- Writing -----------------------------------------------------------------
 
-function requireWrite(ctx) {
-  if (!ctx.scopes.has(SCOPE_WRITE)) {
-    throw new ToolError("This connection can only read receipts. Create a token that allows changes in Receipt Ring's Settings.");
-  }
-}
-
 /**
  * Resolve names to the account's people, adding any that do not exist yet
  * (up to the same ten-person limit as the People list in the app). Returns a
@@ -500,6 +418,7 @@ async function resolvePeople(tx, ctx, names) {
           `Use one of: ${existing.map((person) => person.name).join(", ")}.`
       );
     }
+    ctx.need("people", "edit", `"${name}" is not one of your people yet, and adding them is not allowed`);
     const person = await tx.accountPerson.create({ data: { userId: ctx.userId, name } });
     existing.push(person);
     count += 1;
@@ -533,6 +452,101 @@ function newItems(value, name, { required }) {
   });
   if (assignments > MAX_ASSIGNMENTS) throw new ToolError("Too many people across the items.");
   return items;
+}
+
+const SPLIT_MODES = ["equal", "percentage", "amount"];
+
+/** The changes to lines already on a receipt, checked. */
+function lineEdits(value) {
+  let assignments = 0;
+  const edits = list(value, "line_edits", { max: MAX_LINES }).map((edit, index) => {
+    const where = `line_edits[${index}]`;
+    if (!isPlainObject(edit)) throw new ToolError(`${where} must be an object with line_id and what to change.`);
+    checkKeys(edit, ["line_id", "label", "name", "item_code", "is_food", "split"], where);
+    const data = {};
+    if (edit.label !== undefined) data.label = text(edit.label, `${where}.label`, { required: true });
+    if (edit.name !== undefined) {
+      Object.assign(data, identificationFields({ resolvedName: text(edit.name, `${where}.name`, { required: true }), confidence: 1, source: "user-confirmed" }));
+    }
+    if (edit.item_code !== undefined) {
+      data.itemCode = normalizeStoredItemCode(text(edit.item_code, `${where}.item_code`, { max: 40 }) ?? undefined);
+      if (edit.item_code && !data.itemCode) throw new ToolError(`${where}.item_code must be 1-20 digits.`);
+    }
+    if (edit.is_food !== undefined) data.isFood = bool(edit.is_food, `${where}.is_food`);
+
+    let split = null;
+    if (edit.split !== undefined) {
+      split = list(edit.split, `${where}.split`, { max: MAX_PEOPLE_PER_ITEM }).map((share, shareIndex) => {
+        const at = `${where}.split[${shareIndex}]`;
+        if (!isPlainObject(share)) throw new ToolError(`${at} must be an object with a person.`);
+        checkKeys(share, ["person", "mode", "value"], at);
+        const mode = choice(share.mode, `${at}.mode`, SPLIT_MODES, "equal");
+        if (mode === "equal" && share.value !== undefined) throw new ToolError(`${at}.value only goes with percentage or amount.`);
+        const shareValue = mode === "equal" ? 0 : amount(share.value, `${at}.value`, { required: true });
+        if (mode === "percentage" && (shareValue < 0 || shareValue > 100)) throw new ToolError(`${at}.value must be 0 to 100.`);
+        return { person: text(share.person, `${at}.person`, { required: true }), mode, value: shareValue };
+      });
+      if (new Set(split.map((share) => share.person.toLowerCase())).size !== split.length) {
+        throw new ToolError(`${where}.split names someone twice.`);
+      }
+      assignments += split.length;
+    }
+    if (Object.keys(data).length === 0 && split === null) throw new ToolError(`${where} changes nothing.`);
+    return { lineId: id(edit.line_id, `${where}.line_id`), data, split };
+  });
+  if (new Set(edits.map((edit) => edit.lineId)).size !== edits.length) throw new ToolError("line_edits names a line twice.");
+  if (assignments > MAX_ASSIGNMENTS) throw new ToolError("Too many people across the items.");
+  return edits;
+}
+
+/**
+ * Put each edited line's new split in place of its old one. Someone left with
+ * nothing on the receipt by this comes off it, as unticking them in the app does.
+ */
+async function replaceSplits(tx, ctx, receiptId, edits) {
+  const splits = edits.filter((edit) => edit.split !== null);
+  if (splits.length === 0) return { created: [] };
+  const { resolved, created } = await resolvePeople(tx, ctx, splits.flatMap((edit) => edit.split.map((share) => share.person)));
+
+  const before = await tx.person.findMany({
+    where: { receiptId },
+    select: { id: true, accountPersonId: true, _count: { select: { assignments: true } } }
+  });
+  const rows = new Map(before.map((person) => [person.accountPersonId, person.id]));
+  await tx.lineAssignment.deleteMany({ where: { lineId: { in: splits.map((edit) => edit.lineId) } } });
+
+  const data = [];
+  for (const { lineId, split } of splits) {
+    const seen = new Set();
+    for (const share of split) {
+      const person = resolved.get(share.person.toLowerCase());
+      // "me" and the owner's own name are the same person under two names.
+      if (seen.has(person.id)) throw new ToolError(`The split for line ${lineId} names ${person.name} twice.`);
+      seen.add(person.id);
+      if (!rows.has(person.id)) {
+        const row = await tx.person.create({ data: { receiptId, accountPersonId: person.id }, select: { id: true } });
+        rows.set(person.id, row.id);
+      }
+      data.push({ lineId, personId: rows.get(person.id), mode: share.mode, value: share.value });
+    }
+  }
+  if (data.length > 0) await tx.lineAssignment.createMany({ data });
+  const had = before.filter((person) => person._count.assignments > 0).map((person) => person.id);
+  await tx.person.deleteMany({ where: { id: { in: had }, assignments: { none: {} } } });
+  return { created };
+}
+
+/** What is off about a line's split, for the assistant to raise with the user. */
+function splitWarning(line) {
+  const modes = new Set(line.assignments.map((assignment) => assignment.mode));
+  if (line.ignored || modes.size !== 1 || modes.has("equal")) return null;
+  const sum = fromCents(line.assignments.reduce((cents, assignment) => cents + toCents(assignment.value), 0));
+  if (modes.has("percentage")) {
+    return sum === 100 ? null : `"${line.label}" is split by percentages adding up to ${sum}%, not 100%. Change it with line_edits.`;
+  }
+  return sum === line.amount
+    ? null
+    : `"${line.label}" is split by custom amounts adding up to ${sum}, not its price ${line.amount}. Change it with line_edits.`;
 }
 
 /**
@@ -601,20 +615,22 @@ async function recomputeTotals(tx, receiptId, tax, extra = {}) {
 
 // --- The tools ---------------------------------------------------------------
 
-const dateProps = {
+export const dateProps = {
   from: { type: "string", description: "Earliest date, YYYY-MM-DD (the day the receipt was saved, UTC)." },
   to: { type: "string", description: "Latest date, YYYY-MM-DD, inclusive." }
 };
 
-const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
+export const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 
-export const TOOLS = [
+export const RECEIPT_TOOLS = [
   {
     name: "list_receipts",
     title: "List receipts",
     description:
       "List the user's saved receipts, newest first, with store, date, totals and who is on each. Use it to find the receipt a photo or question is about: filter by store name, date range, total, or a person on the receipt.",
     scope: SCOPE_READ,
+    area: "receipts",
+    level: "view",
     annotations: READ_ONLY,
     inputSchema: {
       type: "object",
@@ -659,6 +675,8 @@ export const TOOLS = [
     description:
       "One saved receipt in full: every item with its price, who is on it and each person's share, what each person owes in total (items plus their share of tax), and checks on whether the items add up to the saved subtotal and total. The account owner is assumed to have paid; everyone else's total is what they owe the owner. Returns a version to pass to update_receipt.",
     scope: SCOPE_READ,
+    area: "receipts",
+    level: "view",
     annotations: READ_ONLY,
     inputSchema: {
       type: "object",
@@ -677,6 +695,8 @@ export const TOOLS = [
     description:
       "Find items across all saved receipts by name, as printed or as identified (e.g. \"milk\", \"MOZZ\"), or by item code. Shows the store, date, price and who it was split with. Good for \"when did I last buy X\" or \"how much did X cost\".",
     scope: SCOPE_READ,
+    area: "receipts",
+    level: "view",
     annotations: READ_ONLY,
     inputSchema: {
       type: "object",
@@ -738,6 +758,8 @@ export const TOOLS = [
     title: "List people",
     description: "The people the user splits receipts with. is_you marks the account owner.",
     scope: SCOPE_READ,
+    area: "people",
+    level: "view",
     annotations: READ_ONLY,
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     async run(args, ctx) {
@@ -756,6 +778,8 @@ export const TOOLS = [
     description:
       "Everything one person was on across saved receipts (or one receipt): each item, how it was split, their share, their share of tax and their total per receipt, and a grand total. Answers \"what did Sam have\" and \"how much does Sam owe me\". Use \"me\" for the account owner.",
     scope: SCOPE_READ,
+    area: "receipts",
+    level: "view",
     annotations: READ_ONLY,
     inputSchema: {
       type: "object",
@@ -818,6 +842,8 @@ export const TOOLS = [
     description:
       "Totals per person across saved receipts (optionally by store or dates): what each person's share came to, items plus tax. The account owner is assumed to have paid every receipt, so everyone else's total is what they owe the owner. Also reports receipts nobody was split with and amounts left on nobody.",
     scope: SCOPE_READ,
+    area: "receipts",
+    level: "view",
     annotations: READ_ONLY,
     inputSchema: {
       type: "object",
@@ -874,6 +900,8 @@ export const TOOLS = [
     description:
       "Check items read from a receipt photo against the copy saved in Receipt Ring, without changing anything. Read every line item from the photo (label as printed, price, and the item code if one is printed), find the saved receipt with list_receipts, then call this. It pairs each scanned item with a saved line and reports price differences, items missing from either side, and how the subtotal, tax and total compare. Its suggested_update can be passed to update_receipt once the user confirms. Discounts are items with negative prices.",
     scope: SCOPE_READ,
+    area: "receipts",
+    level: "view",
     annotations: READ_ONLY,
     inputSchema: {
       type: "object",
@@ -1000,8 +1028,10 @@ export const TOOLS = [
     name: "update_receipt",
     title: "Correct a saved receipt",
     description:
-      "Correct a saved receipt: change item prices, the tax or store name, add items that were missed (optionally split evenly between named people), or ignore/restore items so they do not count. The subtotal and total are recalculated from the items, as the app does, and each person's split follows the new prices. Pass expected_version from get_receipt or compare_receipt; if the receipt changed since, nothing is written and you should read it again. Only call this with changes the user has agreed to.",
+      "Change a saved receipt: item prices, the tax, store name or category; an item's label, name, food flag or who it is split between (evenly, by percentage or by amount); add items that were missed; ignore or restore items so they do not count; or remove items for good. The subtotal and total are recalculated from the items, as the app does, and each person's split follows the new prices. Pass expected_version from get_receipt or compare_receipt; if the receipt changed since, nothing is written and you should read it again. Only call this with changes the user has agreed to.",
     scope: SCOPE_WRITE,
+    area: "receipts",
+    level: "edit",
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     inputSchema: {
       type: "object",
@@ -1020,6 +1050,38 @@ export const TOOLS = [
         },
         tax: { type: "number" },
         store_name: { type: "string" },
+        category: { type: "string", enum: CATEGORIES },
+        line_edits: {
+          type: "array",
+          maxItems: MAX_LINES,
+          description: "Changes to items already on the receipt, other than the price. Give only what changes.",
+          items: {
+            type: "object",
+            properties: {
+              line_id: { type: "string" },
+              label: { type: "string", description: "The item as printed." },
+              name: { type: "string", description: "What the item actually is, when the label is shorthand." },
+              item_code: { type: "string" },
+              is_food: { type: "boolean" },
+              split: {
+                type: "array",
+                description: "Who the item is for, replacing its whole split. An empty list puts it on nobody.",
+                items: {
+                  type: "object",
+                  properties: {
+                    person: { type: "string", description: "A name, or \"me\"." },
+                    mode: { type: "string", enum: SPLIT_MODES, default: "equal" },
+                    value: { type: "number", description: "The percentage (0-100) or amount, for those modes." }
+                  },
+                  required: ["person"],
+                  additionalProperties: false
+                }
+              }
+            },
+            required: ["line_id"],
+            additionalProperties: false
+          }
+        },
         add_lines: {
           type: "array",
           maxItems: MAX_LINES,
@@ -1037,14 +1099,17 @@ export const TOOLS = [
           }
         },
         ignore_line_ids: { type: "array", items: { type: "string" }, description: "Items to stop counting (reversible)." },
-        restore_line_ids: { type: "array", items: { type: "string" }, description: "Ignored items to count again." }
+        restore_line_ids: { type: "array", items: { type: "string" }, description: "Ignored items to count again." },
+        remove_line_ids: { type: "array", items: { type: "string" }, description: "Items to take off the receipt for good. Prefer ignore_line_ids unless the user wants them gone." }
       },
       required: ["receipt_id", "expected_version"],
       additionalProperties: false
     },
     async run(args, ctx) {
-      requireWrite(ctx);
-      checkKeys(args, ["receipt_id", "expected_version", "line_prices", "tax", "store_name", "add_lines", "ignore_line_ids", "restore_line_ids"]);
+      checkKeys(args, [
+        "receipt_id", "expected_version", "line_prices", "tax", "store_name", "category", "line_edits", "add_lines",
+        "ignore_line_ids", "restore_line_ids", "remove_line_ids"
+      ]);
       const receiptId = id(args.receipt_id, "receipt_id");
       const version = typeof args.expected_version === "string" ? new Date(args.expected_version) : null;
       if (!version || Number.isNaN(version.getTime()) || version.toISOString() !== args.expected_version) {
@@ -1059,17 +1124,26 @@ export const TOOLS = [
       });
       const ignore = list(args.ignore_line_ids, "ignore_line_ids", { max: MAX_LINES }).map((value, index) => id(value, `ignore_line_ids[${index}]`));
       const restore = list(args.restore_line_ids, "restore_line_ids", { max: MAX_LINES }).map((value, index) => id(value, `restore_line_ids[${index}]`));
+      const remove = list(args.remove_line_ids, "remove_line_ids", { max: MAX_LINES }).map((value, index) => id(value, `remove_line_ids[${index}]`));
+      const edits = lineEdits(args.line_edits);
       const additions = newItems(args.add_lines, "add_lines", { required: false });
+      const category = args.category === undefined ? null : choice(args.category, "category", CATEGORIES);
       const tax = amount(args.tax, "tax");
       const storeName = text(args.store_name, "store_name");
 
-      const touched = [...prices.map((entry) => entry.lineId), ...ignore, ...restore];
+      const changed = new Set([...prices, ...edits].map((entry) => entry.lineId).concat(ignore, restore));
+      const touched = [...changed, ...remove];
       if (new Set(prices.map((entry) => entry.lineId)).size !== prices.length) throw new ToolError("line_prices names a line twice.");
       if (new Set([...ignore, ...restore]).size !== ignore.length + restore.length) {
         throw new ToolError("A line cannot be both ignored and restored, or named twice.");
       }
-      if (touched.length === 0 && additions.length === 0 && tax === null && storeName === null) {
-        throw new ToolError("Nothing to change: give line_prices, tax, store_name, add_lines, ignore_line_ids or restore_line_ids.");
+      if (new Set(remove).size !== remove.length || remove.some((lineId) => changed.has(lineId))) {
+        throw new ToolError("A line in remove_line_ids cannot be named twice or changed in the same call.");
+      }
+      if (touched.length === 0 && additions.length === 0 && tax === null && storeName === null && category === null) {
+        throw new ToolError(
+          "Nothing to change: give line_prices, line_edits, tax, store_name, category, add_lines, ignore_line_ids, restore_line_ids or remove_line_ids."
+        );
       }
 
       const outcome = await ctx.prisma.$transaction(async (tx) => {
@@ -1092,25 +1166,17 @@ export const TOOLS = [
         for (const lineId of touched) {
           if (!lines.has(lineId)) throw new ToolError(`Line ${lineId} is not on this receipt.`);
         }
-        if (before.lines.length + additions.length > MAX_LINES) throw new ToolError(`A receipt can hold at most ${MAX_LINES} items.`);
+        const kept = before.lines.length - remove.length;
+        if (kept + additions.length === 0) throw new ToolError("A receipt needs at least one item. Use delete_receipt to remove the whole receipt.");
+        if (kept + additions.length > MAX_LINES) throw new ToolError(`A receipt can hold at most ${MAX_LINES} items.`);
 
         const changes = [];
-        const warnings = [];
         const byAmount = new Map();
         for (const entry of prices) {
           const line = lines.get(entry.lineId);
           if (toCents(line.amount) === toCents(entry.amount)) continue;
           byAmount.set(entry.amount, [...(byAmount.get(entry.amount) ?? []), entry.lineId]);
           changes.push({ line_id: line.id, label: line.label, old_price: line.amount, new_price: entry.amount });
-          const custom = line.assignments.filter((assignment) => assignment.mode === "amount");
-          if (custom.length > 0) {
-            const customCents = custom.reduce((sum, assignment) => sum + toCents(assignment.value), 0);
-            if (custom.length === line.assignments.length && customCents !== toCents(entry.amount)) {
-              warnings.push(
-                `"${line.label}" is split by custom amounts adding up to ${fromCents(customCents)}, not the new price ${entry.amount}. Adjust the split in the app.`
-              );
-            }
-          }
         }
         for (const [newAmount, ids] of byAmount) {
           await tx.receiptLine.updateMany({ where: { id: { in: ids }, receiptId }, data: { amount: newAmount } });
@@ -1120,13 +1186,25 @@ export const TOOLS = [
         if (toIgnore.length > 0) await tx.receiptLine.updateMany({ where: { id: { in: toIgnore }, receiptId }, data: { ignored: true } });
         if (toRestore.length > 0) await tx.receiptLine.updateMany({ where: { id: { in: toRestore }, receiptId }, data: { ignored: false } });
 
+        for (const edit of edits) {
+          if (Object.keys(edit.data).length > 0) await tx.receiptLine.update({ where: { id: edit.lineId }, data: edit.data, select: { id: true } });
+        }
+        const splitPeople = await replaceSplits(tx, ctx, receiptId, edits);
+        if (remove.length > 0) await tx.receiptLine.deleteMany({ where: { id: { in: remove }, receiptId } });
+
         const firstSortOrder = before.lines.reduce((max, line) => Math.max(max, line.sortOrder), -1) + 1;
         const { created } = await insertLines(tx, ctx, receiptId, additions, firstSortOrder);
 
         const nextTax = tax ?? before.tax;
-        await recomputeTotals(tx, receiptId, nextTax, storeName !== null ? { storeName } : {});
+        await recomputeTotals(tx, receiptId, nextTax, {
+          ...(storeName !== null ? { storeName } : {}),
+          // A category picked by hand outranks the budget pass's guess, as in the app.
+          ...(category !== null && category !== before.category ? { category, budgetCategory: null } : {})
+        });
         const after = await loadReceipt(ctx, receiptId, tx);
-        return { before, after, changes, warnings, created, ignored: toIgnore, restored: toRestore };
+        const repriced = new Set([...changes.map((change) => change.line_id), ...edits.filter((edit) => edit.split).map((edit) => edit.lineId)]);
+        const warnings = after.lines.filter((line) => repriced.has(line.id)).map(splitWarning).filter(Boolean);
+        return { before, after, changes, warnings, created: [...splitPeople.created, ...created], ignored: toIgnore, restored: toRestore };
       }, TRANSACTION_OPTIONS);
 
       const { before, after } = outcome;
@@ -1135,7 +1213,10 @@ export const TOOLS = [
         price_changes: outcome.changes,
         ...(tax !== null && toCents(tax) !== toCents(before.tax ?? 0) ? { tax_change: { old: before.tax, new: tax } } : {}),
         ...(storeName !== null && storeName !== before.storeName ? { store_change: { old: before.storeName, new: storeName } } : {}),
+        ...(category !== null && category !== before.category ? { category_change: { old: before.category, new: category } } : {}),
+        edited_items: edits.length,
         added_items: additions.length,
+        removed_items: remove.length,
         ignored_items: outcome.ignored.length,
         restored_items: outcome.restored.length,
         ...(outcome.created.length > 0 ? { people_added_to_account: outcome.created } : {}),
@@ -1153,8 +1234,10 @@ export const TOOLS = [
     name: "create_receipt",
     title: "Save a new receipt",
     description:
-      "Save a receipt that is not in Receipt Ring yet, from items read off a photo. Check with list_receipts first that it is not already saved. Each item can be split evenly between named people (names from list_people, or \"me\"; a new name is added to the account's people). The photo itself is not stored. The subtotal and total are worked out from the items and tax.",
+      "Save a receipt that is not in Receipt Ring yet, from items read off a photo. Check with list_receipts first that it is not already saved. Each item can be split evenly between named people (names from list_people, or \"me\"; a new name is added to the account's people). The photo itself is not stored; set_receipt_photo can add one. The subtotal and total are worked out from the items and tax.",
     scope: SCOPE_WRITE,
+    area: "receipts",
+    level: "edit",
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     inputSchema: {
       type: "object",
@@ -1185,11 +1268,9 @@ export const TOOLS = [
       additionalProperties: false
     },
     async run(args, ctx) {
-      requireWrite(ctx);
       checkKeys(args, ["store_name", "category", "tax", "items"]);
       const storeName = text(args.store_name, "store_name");
-      const category = args.category === undefined ? "Groceries" : args.category;
-      if (!CATEGORIES.includes(category)) throw new ToolError(`category must be one of ${CATEGORIES.join(", ")}.`);
+      const category = choice(args.category, "category", CATEGORIES, "Groceries");
       const tax = amount(args.tax, "tax") ?? 0;
       const items = newItems(args.items, "items", { required: true });
 
@@ -1197,7 +1278,7 @@ export const TOOLS = [
         const limit = maxReceiptsPerUser();
         const saved = await ctx.prisma.receipt.count({ where: { userId: ctx.userId } });
         if (saved >= limit) {
-          throw new ToolError(`The account has reached its limit of ${limit} saved receipts. Delete one in the app to save another.`);
+          throw new ToolError(`The account has reached its limit of ${limit} saved receipts. Delete one to save another.`);
         }
       }
 
@@ -1219,38 +1300,3 @@ export const TOOLS = [
     }
   }
 ];
-
-const TOOLS_BY_NAME = new Map(TOOLS.map((tool) => [tool.name, tool]));
-
-/** The tools this connection may call, as tools/list describes them. */
-export function listTools(scopes) {
-  return TOOLS.filter((tool) => scopes.has(tool.scope)).map((tool) => ({
-    name: tool.name,
-    title: tool.title,
-    description: tool.description,
-    inputSchema: tool.inputSchema,
-    annotations: { title: tool.title, ...tool.annotations }
-  }));
-}
-
-export function findTool(name) {
-  return typeof name === "string" ? TOOLS_BY_NAME.get(name) ?? null : null;
-}
-
-/**
- * Run a tool. Returns { data } or { error }, where an error is a message the
- * assistant may see; anything unexpected is logged and reported vaguely.
- */
-export async function runTool(tool, args, ctx) {
-  if (args !== undefined && !isPlainObject(args)) return { error: "arguments must be an object." };
-  if (!ctx.scopes.has(tool.scope)) {
-    return { error: "This connection can only read receipts. Create a token that allows changes in Receipt Ring's Settings." };
-  }
-  try {
-    return { data: await tool.run(args ?? {}, ctx) };
-  } catch (error) {
-    if (error instanceof ToolError) return { error: error.message };
-    console.error(`MCP tool ${tool.name} failed:`, error);
-    return { error: "Receipt Ring could not finish that. Try again in a moment." };
-  }
-}

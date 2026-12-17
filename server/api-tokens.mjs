@@ -1,26 +1,33 @@
 // Credentials for an AI assistant: personal access tokens, and the OAuth
 // grants an app such as claude.ai holds after the user approves it
 // (server/oauth.mjs). Both open the MCP endpoint (server/mcp.mjs) and nothing
-// else -- every other route takes a session -- so a token handed to an
-// assistant cannot read a photo, touch the bank side, change the password or
-// mint more tokens.
+// else: every other route takes a session. What the endpoint offers in turn is
+// a fixed list of tools (server/mcp-registry.mjs), none of which can change the
+// password, delete the account, create a token or loosen its own permissions.
 //
 // Tokens are 32 random bytes behind a fixed prefix that says what they are
 // (rr_pat_ personal, rr_oat_ OAuth access, rr_ort_ OAuth refresh), which also
 // lets a secret scanner recognise one pasted somewhere it should not be. Only
 // the SHA-256 of a token is stored; the token itself is shown once.
 //
-// Scopes: receipts:read lets the assistant look; receipts:write also lets it
-// correct prices and save new receipts. Changing the password revokes every
-// token and grant the account holds, as it signs out every other session.
+// Scopes say how much the owner handed over when they connected it:
+// receipts:read lets the assistant look; receipts:write also lets it correct
+// receipts and save new ones; account:full also opens everything else in the
+// app. Within that, the owner decides area by area what assistants may do
+// (server/assistant-permissions.mjs). Changing the password revokes every token
+// and grant the account holds, as it signs out every other session.
 
 import { generateSessionToken, hashToken } from "./crypto.mjs";
 import { isAdmin, isLockedOut } from "./access.mjs";
 import { publicOrigin } from "./public-url.mjs";
+import { resolvePermissions } from "./assistant-permissions.mjs";
 
 export const SCOPE_READ = "receipts:read";
 export const SCOPE_WRITE = "receipts:write";
-export const ALL_SCOPES = [SCOPE_READ, SCOPE_WRITE];
+export const SCOPE_FULL = "account:full";
+export const ALL_SCOPES = [SCOPE_READ, SCOPE_WRITE, SCOPE_FULL];
+/** What a new token can be given, as the Settings form names it. */
+const ACCESS_SCOPES = { read: SCOPE_READ, write: SCOPE_WRITE, full: SCOPE_FULL };
 
 export const TOKEN_PREFIX = { personal: "rr_pat_", access: "rr_oat_", refresh: "rr_ort_" };
 const BEARER_PATTERN = /^Bearer\s+(rr_(?:pat|oat)_[A-Za-z0-9_-]{43})$/;
@@ -50,9 +57,10 @@ export function parseScopes(value) {
   return [...new Set(String(value ?? "").split(/\s+/).filter((scope) => known.has(scope)))];
 }
 
-/** Write access implies read: an assistant that may fix a price has to see it. */
+/** Each scope implies the ones before it: whoever may fix a price has to see it. */
 export function normalizeScopes(scopes) {
   const set = new Set(scopes);
+  if (set.has(SCOPE_FULL)) set.add(SCOPE_WRITE);
   if (set.has(SCOPE_WRITE)) set.add(SCOPE_READ);
   return ALL_SCOPES.filter((scope) => set.has(scope));
 }
@@ -132,8 +140,16 @@ export function registerApiTokens(app, requireAuth, prisma, { createLimiters = [
     if (!TOKEN_LIFETIMES_DAYS.includes(body.expiresInDays)) {
       return res.status(400).json({ error: `A token can last ${TOKEN_LIFETIMES_DAYS.join(", ")} days.` });
     }
-    if (typeof body.canWrite !== "boolean") {
-      return res.status(400).json({ error: "canWrite must be true or false." });
+    // canWrite is the older way to ask, before there was a third answer.
+    let access = body.access;
+    if (access === undefined) {
+      if (typeof body.canWrite !== "boolean") {
+        return res.status(400).json({ error: "access must be read, write or full." });
+      }
+      access = body.canWrite ? "write" : "read";
+    }
+    if (typeof access !== "string" || !Object.hasOwn(ACCESS_SCOPES, access)) {
+      return res.status(400).json({ error: "access must be read, write or full." });
     }
 
     try {
@@ -155,7 +171,7 @@ export function registerApiTokens(app, requireAuth, prisma, { createLimiters = [
           name,
           tokenHash: hashToken(token),
           prefix: token.slice(0, TOKEN_PREFIX.personal.length + 4),
-          scopes: normalizeScopes(body.canWrite ? [SCOPE_WRITE] : [SCOPE_READ]).join(" "),
+          scopes: normalizeScopes([ACCESS_SCOPES[access]]).join(" "),
           expiresAt: new Date(now.getTime() + body.expiresInDays * 24 * 60 * 60 * 1000)
         },
         select: tokenSelect
@@ -225,7 +241,8 @@ function unauthorized(req, res, { error, description }) {
  * Middleware for the MCP endpoint: accepts a personal access token or an
  * OAuth access token, and nothing else -- not a session, so a browser's
  * cookie can never drive it. Sets req.userId, req.userEmail, req.isAdmin,
- * req.scopes (a Set) and req.credential ("personal" or "oauth").
+ * req.scopes (a Set), req.permissions (the account's own table of what an
+ * assistant may do) and req.credential ("personal" or "oauth").
  */
 export function createApiTokenAuth(prisma) {
   async function touch(model, id, lastUsedAt) {
@@ -249,13 +266,13 @@ export function createApiTokenAuth(prisma) {
       if (token.startsWith(TOKEN_PREFIX.personal)) {
         const row = await prisma.apiToken.findUnique({
           where: { tokenHash: hashToken(token) },
-          select: { id: true, userId: true, scopes: true, expiresAt: true, lastUsedAt: true, user: { select: { email: true } } }
+          select: { id: true, userId: true, scopes: true, expiresAt: true, lastUsedAt: true, user: { select: { email: true, assistantPermissions: true } } }
         });
         if (row && row.expiresAt > now) credential = { kind: "personal", model: "apiToken", ...row };
       } else {
         const row = await prisma.oAuthGrant.findUnique({
           where: { accessTokenHash: hashToken(token) },
-          select: { id: true, userId: true, scopes: true, accessExpiresAt: true, lastUsedAt: true, user: { select: { email: true } } }
+          select: { id: true, userId: true, scopes: true, accessExpiresAt: true, lastUsedAt: true, user: { select: { email: true, assistantPermissions: true } } }
         });
         if (row && row.accessExpiresAt > now) credential = { kind: "oauth", model: "oAuthGrant", ...row };
       }
@@ -271,6 +288,7 @@ export function createApiTokenAuth(prisma) {
       req.userEmail = credential.user.email;
       req.isAdmin = isAdmin(credential.user.email);
       req.scopes = new Set(normalizeScopes(parseScopes(credential.scopes)));
+      req.permissions = resolvePermissions(credential.user.assistantPermissions);
       req.credential = credential.kind;
       next();
     } catch (error) {
