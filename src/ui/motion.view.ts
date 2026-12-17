@@ -361,6 +361,14 @@ namespace ReceiptRing.UI {
           const edge = track.getBoundingClientRect().left + parseFloat(getComputedStyle(track).paddingLeft);
           cards.forEach((card) => {
             const rect = card.getBoundingClientRect();
+            // Not laid out yet (zero width): leave the card alone rather than
+            // dividing by zero and hiding it until the next scroll.
+            if (rect.width <= 0) {
+              card.style.transform = "";
+              card.style.opacity = "";
+              card.style.zIndex = "";
+              return;
+            }
             // How many card-widths this card has slid past the left edge.
             const past = Math.max(0, Math.min(1.2, (edge - rect.left) / rect.width));
             card.style.transform = past > 0 ? `translateX(${(past * rect.width * 0.55).toFixed(1)}px) scale(${(1 - past * 0.12).toFixed(3)})` : "";
@@ -375,6 +383,15 @@ namespace ReceiptRing.UI {
         };
         track.addEventListener("scroll", queue, { passive: true });
         window.addEventListener("resize", queue);
+        // The first paint can run before fonts, images or the reveal have
+        // settled. Repaint whenever the track or its cards change size, and
+        // once the page has fully loaded, so no card is left stale.
+        if (typeof ResizeObserver !== "undefined") {
+          const observer = new ResizeObserver(queue);
+          observer.observe(track);
+          cards.forEach((card) => observer.observe(card));
+        }
+        window.addEventListener("load", queue, { once: true });
         queue();
 
         section?.querySelector("[data-carousel-prev]")?.addEventListener("click", () =>
