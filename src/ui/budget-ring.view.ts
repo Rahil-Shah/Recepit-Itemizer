@@ -1,8 +1,26 @@
 namespace ReceiptRing.UI {
   const SVG_NS = "http://www.w3.org/2000/svg";
+  // The shortest arc a slice is drawn with, between its round caps.
+  const MIN_ARC = 8;
 
   export class BudgetRingView {
     constructor(private readonly currencyFormatService: Services.CurrencyFormatService) {}
+
+    /**
+     * How much of the circle each slice is drawn over. A slice's share of the
+     * circle is its share of the spending, except that none is drawn shorter
+     * than `minSpan`: small slices are lifted to it, and what that costs is
+     * taken from the larger slices in proportion to how far each is above it.
+     * The spans always add up to the whole circle.
+     */
+    static drawnSpans(fractions: number[], circumference: number, minSpan: number): number[] {
+      const floor = Math.min(minSpan, circumference / Math.max(fractions.length, 1));
+      const natural = fractions.map((fraction) => fraction * circumference);
+      const deficit = natural.reduce((sum, span) => sum + Math.max(floor - span, 0), 0);
+      const excess = natural.reduce((sum, span) => sum + Math.max(span - floor, 0), 0);
+      if (deficit <= 0 || excess <= 0) return natural;
+      return natural.map((span) => (span < floor ? floor : span - (deficit * (span - floor)) / excess));
+    }
 
     render(
       ringEl: HTMLElement,
@@ -67,21 +85,27 @@ namespace ReceiptRing.UI {
       }));
       if (rest > 0.005) slices.push({ category: "Smaller categories", amount: rest, color: null });
 
+      const spans = BudgetRingView.drawnSpans(
+        slices.map((slice) => slice.amount / month.total),
+        circumference,
+        stroke + gap + MIN_ARC
+      );
+
       let offset = 0;
-      for (const slice of slices) {
-        const fraction = slice.amount / month.total;
+      slices.forEach((slice, index) => {
         const segment = circle(radius, slice.color ? "budget-ring-slice" : "budget-ring-slice is-rest", stroke);
         if (slice.color) segment.setAttribute("stroke", slice.color);
         segment.setAttribute("stroke-linecap", "round");
+        const span = spans[index];
         if (slices.length === 1) {
           segment.setAttribute("stroke-dasharray", `${circumference} 0`);
         } else {
           // A round cap reaches half the stroke past each end of the dash, so
-          // the dash is shortened by a full stroke plus the gap; a slice with
-          // nothing left after that is drawn as a single dot at its middle.
-          const span = fraction * circumference;
+          // the dash is shortened by a full stroke plus the gap. Every span is
+          // at least that plus MIN_ARC, so no slice shrinks to a lone dot
+          // whose cap sits on its neighbours.
           const length = Math.max(span - stroke - gap, 0.01);
-          const start = offset * circumference + (span - length) / 2;
+          const start = offset + (span - length) / 2;
           segment.setAttribute("stroke-dasharray", `${length} ${circumference}`);
           segment.setAttribute("stroke-dashoffset", String(-start));
         }
@@ -90,8 +114,8 @@ namespace ReceiptRing.UI {
         title.textContent = `${slice.category}: ${this.currencyFormatService.format(slice.amount)}`;
         segment.append(title);
         svg.append(segment);
-        offset += fraction;
-      }
+        offset += span;
+      });
 
       // An inner hairline that fills as the month goes by: how far through
       // the month this spending got. A month already over is a full circle.

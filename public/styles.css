@@ -3180,8 +3180,14 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
   stroke: var(--well);
 }
 
+/* Smaller categories: a quiet grey, but clearly darker than the track so it
+   reads as a slice of its own rather than a bump on the ring. */
 .budget-ring-slice.is-rest {
-  stroke: var(--timber);
+  stroke: #c9c4b6;
+}
+
+:root[data-theme="dark"] .budget-ring-slice.is-rest {
+  stroke: #4a5047;
 }
 
 .budget-ring-days-track {
