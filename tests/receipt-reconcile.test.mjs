@@ -134,3 +134,7 @@ test("the line under a void heading is a void, whatever the model files it as", 
   const later = read([row("SOAP", "4.00"), row("SOAP", "4.00"), heading, row("SOAP", "4.00-"), row("MILK", "3.00"), row("COUPON", "1.00-", { kind: "discount" })], { total: "6.00" });
   assert.deepEqual(paid(later), [["SOAP", 4], ["MILK", 2]]);
 });
+
+test("something returned that was never bought here stays a negative line", () => {
+  assert.deepEqual(paid(read([row("SOCKS", "9.00"), row("SHIRT RETURN", "5.00-")], { total: "4.00" })), [["SOCKS", 9], ["SHIRT RETURN", -5]]);
+});
