@@ -122,3 +122,15 @@ test("a voided entry cancels one of the item, with or without an amount on it", 
     assert.deepEqual(paid(receipt), [["BATH RUG", 4.92], ["LIP CARE", 4.96]]);
   }
 });
+
+test("the line under a void heading is a void, whatever the model files it as", () => {
+  const rug = { itemCode: "019462530110" };
+  const heading = row("** VOIDED ENTRY **", "", { kind: "void" });
+  for (const kind of ["item", "discount", "note", "void"]) {
+    const rows = [row("BATH RUG", "4.92", rug), row("BATH RUG", "4.92", rug), heading, row("BATH RUG", "4.92-", { ...rug, kind }), row("LIP CARE", "4.96")];
+    assert.deepEqual(paid(read(rows, { total: "9.88" })), [["BATH RUG", 4.92], ["LIP CARE", 4.96]], kind);
+  }
+  // The heading speaks for the next line only.
+  const later = read([row("SOAP", "4.00"), row("SOAP", "4.00"), heading, row("SOAP", "4.00-"), row("MILK", "3.00"), row("COUPON", "1.00-", { kind: "discount" })], { total: "6.00" });
+  assert.deepEqual(paid(later), [["SOAP", 4], ["MILK", 2]]);
+});
