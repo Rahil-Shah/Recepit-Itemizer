@@ -369,3 +369,14 @@ function groupRows(rows) {
   const detailed = build(false);
   return detailed.groups.length > MAX_GROUPS ? build(true) : detailed;
 }
+
+/**
+ * Settles a line on one reading.
+ *
+ * @param {Row} row
+ * @param {{ sign: Sign, cents: number }} reading
+ */
+function apply(row, { sign, cents }) {
+  row.sign = sign;
+  row.charged = cents;
+}
