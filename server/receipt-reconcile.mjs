@@ -305,3 +305,20 @@ function signsOf(row) {
         : [[ADD, 0]];
   }
 }
+
+// Weighed goods are rounded by the scale, so a cent or two is not a misread.
+const ROUNDING_CENTS = 2;
+
+/**
+ * signsOf, plus the price "3 @ 2.99" works out to when the amount disagrees.
+ *
+ * @param {Row} row
+ */
+function readingsOf(row) {
+  /** @type {RowReading[]} */
+  const readings = signsOf(row).map(([sign, cost]) => ({ sign, cost, cents: row.cents }));
+  if (row.extended !== null && Math.abs(row.extended - row.cents) > ROUNDING_CENTS) {
+    readings.push({ sign: ADD, cost: 2, cents: row.extended });
+  }
+  return readings;
+}
