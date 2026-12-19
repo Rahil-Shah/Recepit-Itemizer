@@ -439,3 +439,69 @@ function targets(figures) {
 
 /** @param {Target[]} wanted */
 const cheapest = (wanted) => wanted.toSorted((a, b) => a.cost - b.cost).at(0) ?? null;
+
+/**
+ * Puts each subtracted discount on the item it belongs to: the one it names
+ * by code, or the one printed right above it. One that fits neither (money
+ * off the whole order, a comped side dish) stays a line of its own, always
+ * with a name.
+ *
+ * @param {Row[]} rows
+ * @returns {ReceiptItem[]}
+ */
+function buildItems(rows) {
+  /** @typedef {ReceiptItem & { voided?: boolean }} Building In cents. */
+  /** @type {Building[]} */
+  const items = [];
+  /** @param {Building} item */
+  const remaining = (item) => item.price - item.discount;
+  /** @type {Building | undefined} */
+  let above;
+
+  for (const row of rows) {
+    if (row.sign === SKIP) continue;
+
+    if (row.sign === SUBTRACT && row.kind !== "item" && row.kind !== "fee") {
+      /** @param {Building | null | undefined} item */
+      const fits = (item) => item && remaining(item) >= row.charged;
+      const code = row.reference ?? (row.kind === "void" ? row.itemCode : null);
+      /** @param {Building} item */
+      const isNamed = (item) => (code ? item.itemCode === code : row.kind === "void" && row.name !== "" && item.name === row.name);
+      let owner =
+        items.findLast((item) => isNamed(item) && item.discount === 0 && fits(item)) ?? items.findLast((item) => isNamed(item) && fits(item));
+      // Taking off exactly what the line above cost is a comped dish or a free
+      // item, even when it was read as being about the whole order.
+      if (!owner && above && fits(above) && (!row.wholeOrder || remaining(above) === row.charged)) owner = above;
+      if (owner) {
+        owner.discount += row.charged;
+        if (row.kind === "void") owner.voided = remaining(owner) === 0;
+        continue;
+      }
+      items.push({ name: row.name || "Discount", itemCode: null, price: -row.charged, discount: 0, lowConfidence: row.lowConfidence });
+      above = undefined;
+      continue;
+    }
+
+    const item = {
+      name: row.name || (row.kind === "fee" ? "Fee" : "Unnamed item"),
+      itemCode: row.itemCode,
+      price: row.sign * row.charged,
+      discount: 0,
+      lowConfidence: row.lowConfidence || !row.name
+    };
+    items.push(item);
+    above = row.kind === "item" && row.sign === ADD ? item : undefined;
+  }
+
+  // Lines that cost nothing (a free side, a modifier, a voided pair) have
+  // nothing to split.
+  return items
+    .filter((item) => item.price !== 0 && !item.voided)
+    .map(({ name, itemCode, price, discount, lowConfidence }) => ({
+      name,
+      itemCode,
+      price: fromCents(price),
+      discount: fromCents(discount),
+      lowConfidence
+    }));
+}
