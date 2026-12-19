@@ -402,3 +402,37 @@ function combinations({ fixed, groups }) {
   }
   return combos.sort((a, b) => a.cost - b.cost);
 }
+
+/**
+ * What the lines may add up to: the printed total less the tax, for each way
+ * of reading those two. Tax lines are normally summed, but a receipt that
+ * repeats its tax in the footer gets it listed twice, and one whose prices
+ * already include tax should have none added.
+ *
+ * @param {Figures} figures
+ * @returns {Target[]}
+ */
+function targets(figures) {
+  const { subtotal, taxes, total, tip, amountPaid } = figures;
+  const sum = taxes.reduce((all, tax) => all + tax, 0);
+  /** @type {[number, number][]} */
+  const taxReadings = [[sum, 0]];
+  if (taxes.length > 1) taxReadings.push([Math.max(...taxes), 1]);
+  if (sum !== 0) taxReadings.push([0, 4]);
+
+  // The amount paid is past the tip, so it is the fuller figure when both are
+  // printed; it is also what a gift card leaves behind, so it has to add up.
+  /** @type {[number, number][]} */
+  const totals = [];
+  if (total !== null) totals.push([total, amountPaid !== null && amountPaid !== total ? 0.5 : 0]);
+  if (amountPaid !== null && amountPaid !== total) totals.push([amountPaid, 0]);
+  // A total printed before the tip, with nothing printed after it.
+  if (total !== null && tip > 0 && total + tip !== amountPaid) totals.push([total + tip, 0.5]);
+
+  if (totals.length === 0) {
+    return subtotal === null ? [] : [{ lines: subtotal, tax: sum, total: subtotal + sum, cost: 0 }];
+  }
+  return totals.flatMap(([printed, totalCost]) =>
+    taxReadings.map(([tax, taxCost]) => ({ lines: printed - tax, tax, total: printed, cost: totalCost + taxCost }))
+  );
+}
