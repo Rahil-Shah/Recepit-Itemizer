@@ -72,3 +72,16 @@ test("Fry's: a saving already in the price is not taken off again", () => {
   assert.equal(receipt.check.status, "balanced");
   assert.deepEqual(paid(receipt), [["OSCM BACON", 4.99], ["TAKIS FUEGO", 1.99]]);
 });
+
+test("the same words mean the opposite where the total says so", () => {
+  const rows = [row("BACON", "8.99"), row("YOUR SAVINGS", "4.00", { kind: "discount" })];
+  assert.deepEqual(paid(read(rows, { total: "4.99" })), [["BACON", 4.99]]);
+  assert.deepEqual(paid(read(rows, { total: "8.99" })), [["BACON", 8.99]]);
+});
+
+test("a coupon filed as an item for sale is recognised by the sum", () => {
+  const rows = [row("TAKIS FUEGO", "1.99"), row("eCpn Takis", "1.00")];
+  assert.deepEqual(paid(read(rows, { total: "1.99" })), [["TAKIS FUEGO", 1.99]]);
+  // But a product whose name only sounds like one stays a product.
+  assert.deepEqual(paid(read([row("OFF DEEP WOODS", "6.49"), row("CANDLE", "2.00")], { total: "8.49" })), [["OFF DEEP WOODS", 6.49], ["CANDLE", 2]]);
+});
