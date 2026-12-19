@@ -34,3 +34,25 @@ test("item codes are digits, leading zeros kept, and nothing else", () => {
   assert.equal(normalizeItemCode(1937492), "1937492");
   for (const junk of ["null", "12", "A123456", null, undefined, {}]) assert.equal(normalizeItemCode(junk), null);
 });
+
+test("Costco: a discount under an item, naming it by code, comes off it", () => {
+  const receipt = read(
+    [
+      row("ALANI W BREW", "22.59", { itemCode: "1937492" }),
+      row("/ 1937492", "6.00-", { itemCode: "0000388735", kind: "discount" }),
+      row("BANANAS", "1.49", { itemCode: "30669" })
+    ],
+    { subtotal: "18.08", taxes: ["0.00"], total: "18.08" }
+  );
+  assert.equal(receipt.check.status, "balanced");
+  assert.deepEqual(receipt.items.map(({ name, price, discount }) => [name, price, discount]), [["ALANI W BREW", 22.59, 6], ["BANANAS", 1.49, 0]]);
+});
+
+test("Costco: it still does when the model files the discount as an item with no name", () => {
+  const receipt = read(
+    [row("ORANGE CHKN", "16.99", { itemCode: "1143205" }), row("ORANGE CHKN", "16.99", { itemCode: "1143205" }), row("/1143205", "4.00-", {}), row("/1143205", "4.00-", {})],
+    { total: "25.98" }
+  );
+  // One discount each, not both on the same box.
+  assert.deepEqual(paid(receipt), [["ORANGE CHKN", 12.99], ["ORANGE CHKN", 12.99]]);
+});
