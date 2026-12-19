@@ -170,3 +170,8 @@ test("labels lose the code, the asterisks and the quantity detail", () => {
   assert.equal(item.name, "KS ULTRA");
   assert.equal(item.itemCode, "1725952");
 });
+
+test("a receipt that does not add up says so, and by how much", () => {
+  const receipt = read([row("MILK", "4.00"), row("EGGS", "3.00")], { taxes: ["0.50"], total: "6.50" });
+  assert.deepEqual(receipt.check, { status: "mismatch", printedTotal: 6.5, itemsTotal: 7.5, difference: 1 });
+});
