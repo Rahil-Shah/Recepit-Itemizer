@@ -99,3 +99,16 @@
  * @type {RowKind[]}
  */
 export const ROW_KINDS = ["item", "discount", "note", "void", "fee"];
+
+// Readings: how many times a line's amount counts toward the total.
+/** @type {Sign} */
+const ADD = 1;
+/** @type {Sign} */
+const SKIP = 0;
+/** @type {Sign} */
+const SUBTRACT = -1;
+
+// Lines are weighed in groups ("every YOUR SAVINGS line"), since a store means
+// the same thing by the same words each time. Past this many groups they are
+// pooled by kind, which keeps the search under 3^MAX_GROUPS combinations.
+const MAX_GROUPS = 9;
