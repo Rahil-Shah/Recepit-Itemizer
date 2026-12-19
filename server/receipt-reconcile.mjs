@@ -207,3 +207,13 @@ function cleanName(text, itemCode) {
     .replace(/^[\s:/|-]+|[\s:/|-]+$/g, "")
     .slice(0, 120);
 }
+
+/**
+ * Whether an item was already rung up at this price or more.
+ *
+ * @param {Row[]} rows
+ * @param {{ itemCode: string | null, name: string, cents: number }} line
+ */
+function isRepeat(rows, { itemCode, name, cents }) {
+  return rows.some((row) => row.kind === "item" && !row.minus && row.cents >= cents && (itemCode ? row.itemCode === itemCode : row.name === name));
+}
