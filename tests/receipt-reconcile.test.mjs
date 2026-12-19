@@ -56,3 +56,19 @@ test("Costco: it still does when the model files the discount as an item with no
   // One discount each, not both on the same box.
   assert.deepEqual(paid(receipt), [["ORANGE CHKN", 12.99], ["ORANGE CHKN", 12.99]]);
 });
+
+test("Fry's: a saving already in the price is not taken off again", () => {
+  const receipt = read(
+    [
+      row("OSCM BACON", "4.99"),
+      row("YOUR SAVINGS", "4.00", { kind: "discount" }),
+      row("DORITO CHIPS", "0.00"),
+      row("Buy 2 Get 2 Free", "5.49", { kind: "discount" }),
+      row("TAKIS FUEGO", "1.99"),
+      row("eCpn Takis", "1.00", { kind: "discount" })
+    ],
+    { taxes: ["0.10"], total: "7.08" }
+  );
+  assert.equal(receipt.check.status, "balanced");
+  assert.deepEqual(paid(receipt), [["OSCM BACON", 4.99], ["TAKIS FUEGO", 1.99]]);
+});
