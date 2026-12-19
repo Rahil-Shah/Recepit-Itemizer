@@ -45,3 +45,25 @@
  *
  * @typedef {string | number | null | undefined} Printed
  */
+
+/**
+ * What the API answers with, in dollars. `price` is as printed and `discount`
+ * comes off it; money off the whole order is an item with a negative price.
+ *
+ * @typedef {object} Receipt
+ * @property {string | null} storeName
+ * @property {number | null} subtotal
+ * @property {number} tax
+ * @property {number | null} total
+ * @property {ReceiptItem[]} items
+ * @property {ReceiptCheck} check
+ *
+ * @typedef {{ name: string, itemCode: string | null, price: number, discount: number, lowConfidence: boolean }} ReceiptItem
+ *
+ * @typedef {object} ReceiptCheck
+ * @property {"balanced" | "mismatch" | "unverified" | "total-only"} status
+ * @property {number | null} printedTotal
+ * @property {number} itemsTotal
+ * @property {number} difference Items minus receipt.
+ * @property {number} [reads] How many times the photo was read.
+ */
