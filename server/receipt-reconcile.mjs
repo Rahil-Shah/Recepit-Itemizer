@@ -112,3 +112,11 @@ const SUBTRACT = -1;
 // the same thing by the same words each time. Past this many groups they are
 // pooled by kind, which keeps the search under 3^MAX_GROUPS combinations.
 const MAX_GROUPS = 9;
+
+// Grocery PLUs are four digits, five with an organic prefix; SKUs and UPCs run
+// to fourteen. Shorter runs are quantities or line numbers, and anything that
+// is not digits is the model filling in a field it had nothing for.
+const ITEM_CODE_RE = /^\d{4,20}$/;
+
+// "/ 1937492": Costco's way of saying which item a discount belongs to.
+const ITEM_REFERENCE_RE = /\/\s*(\d{3,20})\b/;
