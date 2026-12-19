@@ -85,3 +85,16 @@ test("a coupon filed as an item for sale is recognised by the sum", () => {
   // But a product whose name only sounds like one stays a product.
   assert.deepEqual(paid(read([row("OFF DEEP WOODS", "6.49"), row("CANDLE", "2.00")], { total: "8.49" })), [["OFF DEEP WOODS", 6.49], ["CANDLE", 2]]);
 });
+
+test("money off the whole order is a line of its own, below zero, with a name", () => {
+  const receipt = read(
+    [row("EGGS", "2.49"), row("Regular Price", "$6.79", { kind: "note" }), row("AMYLU", "5.99"), row("10% off Storewide", "$0.85 -", { kind: "discount", appliesTo: "order" })],
+    { subtotal: "8.48", taxes: ["$0.10", "$0.05"], total: "7.78" }
+  );
+  assert.equal(receipt.check.status, "balanced");
+  assert.equal(receipt.tax, 0.15);
+  assert.deepEqual(paid(receipt), [["EGGS", 2.49], ["AMYLU", 5.99], ["10% off Storewide", -0.85]]);
+
+  const unnamed = read([row("EGGS", "2.49"), row("", "1.00-", { kind: "discount", appliesTo: "order" })], { total: "1.49" });
+  assert.deepEqual(paid(unnamed), [["EGGS", 2.49], ["Discount", -1]]);
+});
