@@ -160,3 +160,12 @@ export function parsePrintedAmount(value) {
   const minus = /-\s*\$?\s*$/.test(before) || /^\s*-/.test(after) || (/\(\s*\$?\s*$/.test(before) && /^\s*\)/.test(after));
   return { cents, minus };
 }
+
+/** @param {unknown} value */
+function amountCents(value) {
+  const parsed = parsePrintedAmount(value);
+  return parsed ? (parsed.minus ? -parsed.cents : parsed.cents) : null;
+}
+
+/** @param {number} cents */
+const fromCents = (cents) => cents / 100;
