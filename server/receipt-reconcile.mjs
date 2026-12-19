@@ -546,3 +546,67 @@ function totalOnlyRow(figures, wanted) {
   const cents = target ? target.lines - tip : 0;
   return cents > 0 ? plainRow("item", "Purchase", cents) : null;
 }
+
+/**
+ * A reading of a receipt, worked out into items.
+ *
+ * check.status says how far to trust it:
+ *   "balanced"    the items and tax come to the printed total exactly
+ *   "mismatch"    they do not; check.difference is items minus receipt
+ *   "unverified"  no total was printed, so there was nothing to check against
+ *   "total-only"  no items were printed (a card slip, an order summary), so the
+ *                 whole purchase is one line
+ *
+ * @param {Reading | null | undefined} reading
+ * @returns {Receipt}
+ */
+export function reconcileReceipt(reading) {
+  const rows = readRows(reading?.rows);
+  const figures = readFigures(reading);
+  const wanted = targets(figures);
+  const totalOnly = rows.length === 0 ? totalOnlyRow(figures, wanted) : null;
+  if (totalOnly) rows.push(totalOnly);
+  // The tip has a field of its own, so it cannot be forgotten as a row.
+  if (figures.tip > 0 && !rows.some((row) => row.kind === "fee" && row.cents === figures.tip)) {
+    rows.push(plainRow("fee", "Tip", figures.tip));
+  }
+  const grouped = groupRows(rows);
+  const combos = combinations(grouped);
+
+  /** @type {{ combo: Combination, target: Target, cost: number } | null} */
+  let best = null;
+  for (const target of wanted) {
+    // Sorted by cost, so the first hit is this target's best.
+    const combo = combos.find((candidate) => candidate.cents === target.lines);
+    if (combo && (!best || combo.cost + target.cost < best.cost)) {
+      best = { combo, target, cost: combo.cost + target.cost };
+    }
+  }
+
+  const combo = best?.combo ?? combos[0];
+  // With no match, measure against the ordinary reading of the figures, not
+  // whichever happens to be nearest: the size of the gap is a clue (see
+  // suspectLines in receipt-reader.mjs), and only the honest one is useful.
+  const target =
+    best?.target ?? cheapest(wanted);
+  grouped.groups.forEach((group, index) => {
+    const pick = combo.picks[index];
+    for (const row of group.rows) apply(row, { sign: pick.sign, cents: group.rows.length === 1 ? pick.cents : row.cents });
+  });
+
+  const tax = target?.tax ?? figures.taxes.reduce((all, value) => all + value, 0);
+  const difference = target ? combo.cents - target.lines : 0;
+  return {
+    storeName: typeof reading?.storeName === "string" && reading.storeName.trim() ? reading.storeName.trim().slice(0, 200) : null,
+    subtotal: figures.subtotal === null ? null : fromCents(figures.subtotal),
+    tax: fromCents(tax),
+    total: target ? fromCents(target.total) : null,
+    items: buildItems(rows),
+    check: {
+      status: totalOnly && best ? "total-only" : best ? "balanced" : target ? "mismatch" : "unverified",
+      printedTotal: target ? fromCents(target.total) : null,
+      itemsTotal: fromCents(combo.cents + tax),
+      difference: fromCents(difference)
+    }
+  };
+}
