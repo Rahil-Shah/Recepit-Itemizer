@@ -271,3 +271,37 @@ function readRows(rows) {
   }
   return read;
 }
+
+/**
+ * The readings a line could have, as [sign, cost]. The cost is how surprising
+ * that reading would be, so that of two combinations that both reach the
+ * total, the ordinary one is taken.
+ *
+ * @param {Row} row
+ * @returns {[Sign, number][]}
+ */
+function signsOf(row) {
+  switch (row.kind) {
+    case "discount":
+      // A printed minus is the store saying it took the money off. Without
+      // one, the line may equally be a note about a price already reduced.
+      return row.minus
+        ? [[SUBTRACT, 0], [SKIP, 3]]
+        : [[SUBTRACT, 1], [SKIP, 1.5]];
+    case "note":
+      return row.minus
+        ? [[SUBTRACT, 1], [SKIP, 1]]
+        : [[SKIP, 0], [SUBTRACT, 3]];
+    case "void":
+      return row.minus
+        ? [[SUBTRACT, 0], [SKIP, 1]]
+        : [[SKIP, 0], [SUBTRACT, 1.5]];
+    case "fee":
+      return row.minus ? [[SUBTRACT, 0]] : [[ADD, 0], [SKIP, 3]];
+    default:
+      if (row.minus) return [[SUBTRACT, 0], [SKIP, 3]];
+      return SAVINGS_WORDS_RE.test(row.name)
+        ? [[ADD, 0], [SKIP, 1], [SUBTRACT, 1]]
+        : [[ADD, 0]];
+  }
+}
