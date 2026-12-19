@@ -380,3 +380,25 @@ function apply(row, { sign, cents }) {
   row.sign = sign;
   row.charged = cents;
 }
+
+/**
+ * Every way to read the ambiguous groups, cheapest first.
+ *
+ * @param {{ fixed: number, groups: Group[] }} grouped
+ */
+function combinations({ fixed, groups }) {
+  /** @type {Combination[]} */
+  let combos = [{ cents: fixed, cost: 0, picks: [] }];
+  // Far more ambiguity than any receipt has: the likeliest readings only.
+  const usable = groups.length > MAX_GROUPS + 3 ? groups.map((group) => ({ readings: group.readings.slice(0, 1) })) : groups;
+  for (const group of usable) {
+    combos = combos.flatMap((combo) =>
+      group.readings.map((reading) => ({
+        cents: combo.cents + reading.sign * reading.cents,
+        cost: combo.cost + reading.cost,
+        picks: [...combo.picks, reading]
+      }))
+    );
+  }
+  return combos.sort((a, b) => a.cost - b.cost);
+}
