@@ -217,3 +217,57 @@ function cleanName(text, itemCode) {
 function isRepeat(rows, { itemCode, name, cents }) {
   return rows.some((row) => row.kind === "item" && !row.minus && row.cents >= cents && (itemCode ? row.itemCode === itemCode : row.name === name));
 }
+
+/**
+ * The model's rows, checked and in cents. A row with no amount counts for nothing.
+ *
+ * @param {Reading["rows"]} rows
+ */
+function readRows(rows) {
+  if (!Array.isArray(rows)) return [];
+  /** @type {Row[]} */
+  const read = [];
+  let underVoid = false;
+  for (const row of rows) {
+    if (!row || typeof row !== "object") continue;
+    const text = String(row.text ?? "");
+    /** @type {boolean} */
+    const cancels = underVoid || VOID_RE.test(text);
+    underVoid = false;
+    const itemCode = normalizeItemCode(row.itemCode);
+    let amount = parsePrintedAmount(row.amount);
+    if (!amount && row.kind === "void") {
+      // A void printed without an amount: if it takes anything off, it is the
+      // price of the line it repeats.
+      const voided = read.findLast((other) => other.kind === "item" && (itemCode ? other.itemCode === itemCode : other.name === cleanName(text, null)));
+      if (voided) amount = { cents: voided.cents, minus: false };
+    }
+    if (!amount) {
+      underVoid = cancels;
+      continue;
+    }
+    const reference = ITEM_REFERENCE_RE.exec(text)?.[1] ?? null;
+    const name = cleanName(text, itemCode);
+    let kind = ROW_KINDS.find((known) => known === row.kind) ?? "item";
+    // A line that names nothing but another item's code is that item's
+    // discount, whatever it was filed as.
+    if (reference && !/[a-z]{2}/i.test(name)) kind = "discount";
+    // The same product again with a minus sign takes back one already rung up,
+    // and so does any minus the receipt itself calls a void.
+    if (amount.minus && (cancels || (kind === "item" && isRepeat(read, { itemCode, name, cents: amount.cents })))) kind = "void";
+    read.push({
+      kind,
+      name: /[a-z0-9]/i.test(name) && !/^\d+$/.test(name) ? name : "",
+      itemCode,
+      reference,
+      cents: amount.cents,
+      minus: amount.minus,
+      wholeOrder: row.appliesTo === "order",
+      extended: kind === "item" && !amount.minus ? extendedCents(row.quantity ?? text) : null,
+      lowConfidence: Boolean(row.lowConfidence),
+      sign: SKIP,
+      charged: 0
+    });
+  }
+  return read;
+}
