@@ -336,3 +336,36 @@ function groupKey(row, index, pooled) {
   const words = row.reference ? "#" : row.name.toLowerCase().replace(/[\d.,$%]+/g, "").replace(/\s+/g, " ").trim();
   return `${base}|${words}`;
 }
+
+/**
+ * Lines with more than one reading, gathered by wording, plus the fixed sum.
+ *
+ * @param {Row[]} rows
+ */
+function groupRows(rows) {
+  /** @param {boolean} pooled */
+  const build = (pooled) => {
+    /** @type {Map<string, Group>} */
+    const groups = new Map();
+    let fixed = 0;
+    rows.forEach((row, index) => {
+      const readings = readingsOf(row);
+      if (readings.length === 1) {
+        apply(row, readings[0]);
+        fixed += readings[0].sign * readings[0].cents;
+        return;
+      }
+      const key = groupKey(row, index, pooled);
+      const group = groups.get(key);
+      if (!group) {
+        groups.set(key, { readings, rows: [row] });
+        return;
+      }
+      group.rows.push(row);
+      group.readings = group.readings.map((reading) => ({ ...reading, cents: reading.cents + row.cents }));
+    });
+    return { fixed, groups: [...groups.values()] };
+  };
+  const detailed = build(false);
+  return detailed.groups.length > MAX_GROUPS ? build(true) : detailed;
+}
