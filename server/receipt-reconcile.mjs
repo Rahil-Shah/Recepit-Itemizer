@@ -126,3 +126,37 @@ const ITEM_REFERENCE_RE = /\/\s*(\d{3,20})\b/;
 // agree, so a can of "OFF Deep Woods" stays an item.
 const SAVINGS_WORDS_RE =
   /\b(savings?|saved|coupons?|e-?cpn|cpns?|discount|instant|rebate|promo(tion)?|bogo|buy \d+ get|\d+ ?% ?off|\$\d+ off|off|reward|regular price|reg(ular)?\.? price|was \$?\d|member price|comp(ed)?)\b/i;
+
+// "** VOIDED ENTRY **", printed over the line it cancels, or in front of it.
+const VOID_RE = /^\W*void(ed)?\b/i;
+
+/**
+ * An amount as printed, in cents, with whether it carried a minus sign.
+ *
+ * Receipts put the sign before the number, after it ("6.00-E", with a tax
+ * flag behind), or use brackets, and only the last two digits are reliably
+ * cents. Returns null for text with no amount in it.
+ *
+ * @param {unknown} value
+ * @returns {{ cents: number, minus: boolean } | null}
+ */
+export function parsePrintedAmount(value) {
+  if (typeof value === "number") {
+    if (!Number.isFinite(value)) return null;
+    return { cents: Math.round(Math.abs(value) * 100), minus: value < 0 };
+  }
+  const text = String(value ?? "").replace(/[−–—]/g, "-");
+  // The number may start with its point: tax under a dollar
+  // is often printed ".91", which is not 91 dollars.
+  const match = /[.,]?\d[\d.,\s]*/.exec(text);
+  if (!match) return null;
+  const digits = match[0].replace(/\s/g, "").replace(/[.,]+$/, "");
+  const decimals = /[.,](\d{1,2})$/.exec(digits);
+  const whole = (decimals ? digits.slice(0, decimals.index) : digits).replace(/[.,]/g, "");
+  const cents = Number(whole || "0") * 100 + (decimals ? Number(decimals[1].padEnd(2, "0")) : 0);
+  if (!Number.isSafeInteger(cents)) return null;
+  const before = text.slice(0, match.index);
+  const after = text.slice(match.index + match[0].length);
+  const minus = /-\s*\$?\s*$/.test(before) || /^\s*-/.test(after) || (/\(\s*\$?\s*$/.test(before) && /^\s*\)/.test(after));
+  return { cents, minus };
+}
