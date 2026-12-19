@@ -182,3 +182,11 @@ test("the subtotal is what to check against when no total is printed", () => {
   assert.equal(receipt.total, 5.39);
   assert.equal(read([row("WRAP", "4.99")], {}).check.status, "unverified");
 });
+
+test("a receipt with no items becomes one line for what was bought", () => {
+  const slip = read([], { subtotal: "14.90", taxes: ["0.83"], total: "15.73" });
+  assert.equal(slip.check.status, "total-only");
+  assert.deepEqual(paid(slip), [["Purchase", 14.9]]);
+  assert.deepEqual(paid(read([], { subtotal: "20.00", total: "20.00", tip: "4.00" })), [["Purchase", 20], ["Tip", 4]]);
+  assert.deepEqual(read([], {}).items, []);
+});
