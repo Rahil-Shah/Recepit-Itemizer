@@ -157,3 +157,10 @@ test("tax listed twice is charged once, and tax inside the prices not at all", (
   assert.equal(read([row("SOAP", "10.00")], { taxes: ["0.80", "0.80"], total: "10.80" }).tax, 0.8);
   assert.equal(read([row("SOAP", "10.00")], { taxes: ["0.80"], total: "10.00" }).tax, 0);
 });
+
+test("a price the quantity contradicts is corrected when that settles the sum", () => {
+  const rows = [row("SOUP", "6.97", { quantity: "3 @ $2.99" }), row("BREAD", "2.00")];
+  assert.deepEqual(paid(read(rows, { total: "10.97" })), [["SOUP", 8.97], ["BREAD", 2]]);
+  // A bundle price does not multiply out, and is left alone.
+  assert.deepEqual(paid(read([row("LIMES 1 @ 4/5.00", "1.25")], { total: "1.25" })), [["LIMES", 1.25]]);
+});
