@@ -175,3 +175,20 @@ export function normalizeItemCode(value) {
   const code = typeof value === "string" ? value.trim() : typeof value === "number" ? String(value) : "";
   return ITEM_CODE_RE.test(code) ? code : null;
 }
+
+// "2 @ $1.99 ea", "0.91 (0.92) lb @ 1.19 /lb", "1 @ 3/4.00": how a line's price
+// was arrived at, which the model sometimes leaves in the name.
+const QUANTITY_DETAIL_RE =
+  /\d[\d.]*\s*(?:\(\s*\d[\d.]*\s*\))?\s*(?:lbs?|kg|oz|g|ea|ct)?\s*@\s*\$?\d[\d.]*(?:\s*\/\s*\$?\d[\d.]*)?(?:\s*\/?\s*(?:lbs?|kg|oz|g|ea|each)\b)?/gi;
+
+/**
+ * What a quantity detail says the line should cost: "3 @ $2.99" is 8.97. Null
+ * when there is none, or it is a bundle price ("1 @ 4/5.00") that does not
+ * multiply out.
+ *
+ * @param {unknown} detail
+ */
+function extendedCents(detail) {
+  const match = /(\d+(?:\.\d+)?)\s*(?:\([^)]*\))?\s*[a-z]*\s*(?:@|x)\s*\$?\s*(\d*\.\d{2})(?!\d)/i.exec(String(detail ?? ""));
+  return match ? Math.round(Number(match[1]) * Number(match[2]) * 100) : null;
+}
