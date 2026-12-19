@@ -67,3 +67,28 @@
  * @property {number} difference Items minus receipt.
  * @property {number} [reads] How many times the photo was read.
  */
+
+/**
+ * A printed line, checked and in cents.
+ *
+ * @typedef {object} Row
+ * @property {RowKind} kind
+ * @property {string} name
+ * @property {string | null} itemCode
+ * @property {string | null} reference The code of the item a discount names.
+ * @property {number} cents
+ * @property {boolean} minus
+ * @property {boolean} wholeOrder
+ * @property {number | null} extended What its quantity detail works out to.
+ * @property {boolean} lowConfidence
+ * @property {Sign} sign Set once the row's reading is settled.
+ * @property {number} charged Likewise: the cents it counts for.
+ *
+ * @typedef {"item" | "discount" | "note" | "void" | "fee"} RowKind
+ * @typedef {-1 | 0 | 1} Sign
+ * @typedef {{ sign: Sign, cost: number, cents: number }} RowReading
+ * @typedef {{ readings: RowReading[], rows: Row[] }} Group
+ * @typedef {{ cents: number, cost: number, picks: RowReading[] }} Combination
+ * @typedef {{ lines: number, tax: number, total: number, cost: number }} Target
+ * @typedef {{ subtotal: number | null, taxes: number[], total: number | null, tip: number, amountPaid: number | null }} Figures
+ */
