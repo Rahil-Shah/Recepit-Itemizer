@@ -92,3 +92,10 @@
  * @typedef {{ lines: number, tax: number, total: number, cost: number }} Target
  * @typedef {{ subtotal: number | null, taxes: number[], total: number | null, tip: number, amountPaid: number | null }} Figures
  */
+
+/**
+ * What a printed line can be. The model picks one; it is a hint, not a verdict.
+ *
+ * @type {RowKind[]}
+ */
+export const ROW_KINDS = ["item", "discount", "note", "void", "fee"];
