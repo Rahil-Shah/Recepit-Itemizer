@@ -105,3 +105,20 @@ test("a dish comped at its full price comes to nothing, whichever way it was rea
     assert.deepEqual(paid(receipt), [["PASTA", 17.49], ["CAKE", 0]]);
   }
 });
+
+test("a voided entry cancels one of the item, with or without an amount on it", () => {
+  const rug = row("BATH RUG", "4.92", { itemCode: "019462530110" });
+  const figures = { total: "9.88" };
+  const voids = [
+    row("BATH RUG", "", { itemCode: "019462530110", kind: "void" }),
+    row("BATH RUG", "4.92-", { itemCode: "019462530110", kind: "void" }),
+    row("BATH RUG", "4.92-", { itemCode: "019462530110", kind: "item" }),
+    row("BATH RUG", "4.92-", { kind: "item" })
+  ];
+  for (const voided of voids) {
+    const code = voided.itemCode;
+    const receipt = read([{ ...rug, itemCode: code }, { ...rug, itemCode: code }, voided, row("LIP CARE", "4.96")], figures);
+    assert.equal(receipt.check.status, "balanced", JSON.stringify(voided));
+    assert.deepEqual(paid(receipt), [["BATH RUG", 4.92], ["LIP CARE", 4.96]]);
+  }
+});
