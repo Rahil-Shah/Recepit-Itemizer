@@ -436,3 +436,6 @@ function targets(figures) {
     taxReadings.map(([tax, taxCost]) => ({ lines: printed - tax, tax, total: printed, cost: totalCost + taxCost }))
   );
 }
+
+/** @param {Target[]} wanted */
+const cheapest = (wanted) => wanted.toSorted((a, b) => a.cost - b.cost).at(0) ?? null;
