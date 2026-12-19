@@ -192,3 +192,18 @@ function extendedCents(detail) {
   const match = /(\d+(?:\.\d+)?)\s*(?:\([^)]*\))?\s*[a-z]*\s*(?:@|x)\s*\$?\s*(\d*\.\d{2})(?!\d)/i.exec(String(detail ?? ""));
   return match ? Math.round(Number(match[1]) * Number(match[2]) * 100) : null;
 }
+
+/**
+ * A label with the item code, flag asterisks and stray separators taken off.
+ *
+ * @param {unknown} text
+ * @param {string | null} itemCode
+ */
+function cleanName(text, itemCode) {
+  let name = String(text ?? "").replace(/\*+/g, " ").replace(QUANTITY_DETAIL_RE, " ");
+  if (itemCode) name = name.replace(itemCode, " ");
+  return name
+    .replace(/\s+/g, " ")
+    .replace(/^[\s:/|-]+|[\s:/|-]+$/g, "")
+    .slice(0, 120);
+}
