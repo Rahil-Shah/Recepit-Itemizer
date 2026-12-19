@@ -120,3 +120,9 @@ const ITEM_CODE_RE = /^\d{4,20}$/;
 
 // "/ 1937492": Costco's way of saying which item a discount belongs to.
 const ITEM_REFERENCE_RE = /\/\s*(\d{3,20})\b/;
+
+// Wording that is never a product on its own but that a model sometimes files
+// as one. It only makes other readings possible; the arithmetic still has to
+// agree, so a can of "OFF Deep Woods" stays an item.
+const SAVINGS_WORDS_RE =
+  /\b(savings?|saved|coupons?|e-?cpn|cpns?|discount|instant|rebate|promo(tion)?|bogo|buy \d+ get|\d+ ?% ?off|\$\d+ off|off|reward|regular price|reg(ular)?\.? price|was \$?\d|member price|comp(ed)?)\b/i;
