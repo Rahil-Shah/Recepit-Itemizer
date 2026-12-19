@@ -98,3 +98,10 @@ test("money off the whole order is a line of its own, below zero, with a name", 
   const unnamed = read([row("EGGS", "2.49"), row("", "1.00-", { kind: "discount", appliesTo: "order" })], { total: "1.49" });
   assert.deepEqual(paid(unnamed), [["EGGS", 2.49], ["Discount", -1]]);
 });
+
+test("a dish comped at its full price comes to nothing, whichever way it was read", () => {
+  for (const appliesTo of ["item", "order"]) {
+    const receipt = read([row("PASTA", "17.49"), row("CAKE", "6.79"), row("Comp", "-6.79", { kind: "discount", appliesTo })], { total: "17.49" });
+    assert.deepEqual(paid(receipt), [["PASTA", 17.49], ["CAKE", 0]]);
+  }
+});
