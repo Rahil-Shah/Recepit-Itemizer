@@ -175,3 +175,10 @@ test("a receipt that does not add up says so, and by how much", () => {
   const receipt = read([row("MILK", "4.00"), row("EGGS", "3.00")], { taxes: ["0.50"], total: "6.50" });
   assert.deepEqual(receipt.check, { status: "mismatch", printedTotal: 6.5, itemsTotal: 7.5, difference: 1 });
 });
+
+test("the subtotal is what to check against when no total is printed", () => {
+  const receipt = read([row("WRAP", "4.99")], { subtotal: "4.99", taxes: ["0.40"] });
+  assert.equal(receipt.check.status, "balanced");
+  assert.equal(receipt.total, 5.39);
+  assert.equal(read([row("WRAP", "4.99")], {}).check.status, "unverified");
+});
