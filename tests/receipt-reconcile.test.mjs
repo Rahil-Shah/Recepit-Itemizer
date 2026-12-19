@@ -164,3 +164,9 @@ test("a price the quantity contradicts is corrected when that settles the sum", 
   // A bundle price does not multiply out, and is left alone.
   assert.deepEqual(paid(read([row("LIMES 1 @ 4/5.00", "1.25")], { total: "1.25" })), [["LIMES", 1.25]]);
 });
+
+test("labels lose the code, the asterisks and the quantity detail", () => {
+  const [item] = read([row("1725952 **KS ULTRA** 2 @ 10.99 ea", "21.98", { itemCode: "1725952" })], { total: "21.98" }).items;
+  assert.equal(item.name, "KS ULTRA");
+  assert.equal(item.itemCode, "1725952");
+});
