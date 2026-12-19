@@ -169,3 +169,9 @@ function amountCents(value) {
 
 /** @param {number} cents */
 const fromCents = (cents) => cents / 100;
+
+/** @param {unknown} value */
+export function normalizeItemCode(value) {
+  const code = typeof value === "string" ? value.trim() : typeof value === "number" ? String(value) : "";
+  return ITEM_CODE_RE.test(code) ? code : null;
+}
