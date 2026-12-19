@@ -322,3 +322,17 @@ function readingsOf(row) {
   }
   return readings;
 }
+
+/**
+ * @param {Row} row
+ * @param {number} index
+ * @param {boolean} pooled
+ */
+function groupKey(row, index, pooled) {
+  // A price in doubt is that line's own affair, not its neighbours'.
+  if (row.extended !== null && row.kind === "item") return `line ${index}`;
+  const base = `${row.kind}|${row.minus}`;
+  if (pooled) return base;
+  const words = row.reference ? "#" : row.name.toLowerCase().replace(/[\d.,$%]+/g, "").replace(/\s+/g, " ").trim();
+  return `${base}|${words}`;
+}
