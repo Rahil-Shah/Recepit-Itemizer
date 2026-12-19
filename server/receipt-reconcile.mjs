@@ -520,3 +520,15 @@ function readFigures(reading) {
     amountPaid: amountCents(reading?.amountPaid)
   };
 }
+
+/**
+ * A line the receipt does not print as one.
+ *
+ * @param {RowKind} kind
+ * @param {string} name
+ * @param {number} cents
+ * @returns {Row}
+ */
+function plainRow(kind, name, cents) {
+  return { kind, name, itemCode: null, reference: null, cents, minus: false, wholeOrder: true, extended: null, lowConfidence: false, sign: ADD, charged: cents };
+}
