@@ -505,3 +505,18 @@ function buildItems(rows) {
       lowConfidence
     }));
 }
+
+/**
+ * @param {Reading | null | undefined} reading
+ * @returns {Figures}
+ */
+function readFigures(reading) {
+  const taxes = Array.isArray(reading?.taxes) ? reading.taxes : [];
+  return {
+    subtotal: amountCents(reading?.subtotal),
+    taxes: taxes.map(amountCents).filter((tax) => tax !== null).filter((tax) => tax !== 0),
+    total: amountCents(reading?.total),
+    tip: Math.max(0, amountCents(reading?.tip) ?? 0),
+    amountPaid: amountCents(reading?.amountPaid)
+  };
+}
