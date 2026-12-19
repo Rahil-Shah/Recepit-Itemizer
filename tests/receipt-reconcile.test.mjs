@@ -28,3 +28,9 @@ test("amounts are read the ways receipts print them", () => {
   for (const [text, cents, minus] of cases) assert.deepEqual(parsePrintedAmount(text), { cents, minus }, String(text));
   for (const nothing of ["", null, undefined, "FREE", NaN, "9".repeat(20)]) assert.equal(parsePrintedAmount(nothing), null, String(nothing));
 });
+
+test("item codes are digits, leading zeros kept, and nothing else", () => {
+  assert.equal(normalizeItemCode(" 007874203922 "), "007874203922");
+  assert.equal(normalizeItemCode(1937492), "1937492");
+  for (const junk of ["null", "12", "A123456", null, undefined, {}]) assert.equal(normalizeItemCode(junk), null);
+});
