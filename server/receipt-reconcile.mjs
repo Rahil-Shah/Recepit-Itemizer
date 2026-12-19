@@ -532,3 +532,17 @@ function readFigures(reading) {
 function plainRow(kind, name, cents) {
   return { kind, name, itemCode: null, reference: null, cents, minus: false, wholeOrder: true, extended: null, lowConfidence: false, sign: ADD, charged: cents };
 }
+
+/**
+ * One line standing in for the items of a receipt that prints none.
+ *
+ * @param {Figures} figures
+ * @param {Target[]} wanted
+ */
+function totalOnlyRow(figures, wanted) {
+  const { tip } = figures;
+  const target =
+    wanted.find((candidate) => candidate.lines - tip === figures.subtotal) ?? cheapest(wanted);
+  const cents = target ? target.lines - tip : 0;
+  return cents > 0 ? plainRow("item", "Purchase", cents) : null;
+}
