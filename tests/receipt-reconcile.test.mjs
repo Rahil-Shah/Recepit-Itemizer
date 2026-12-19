@@ -152,3 +152,8 @@ test("a tip is charged whether the total is before it or after it", () => {
     assert.deepEqual(paid(receipt), [["CHICKEN", 15.99], ["Tip", 3]]);
   }
 });
+
+test("tax listed twice is charged once, and tax inside the prices not at all", () => {
+  assert.equal(read([row("SOAP", "10.00")], { taxes: ["0.80", "0.80"], total: "10.80" }).tax, 0.8);
+  assert.equal(read([row("SOAP", "10.00")], { taxes: ["0.80"], total: "10.00" }).tax, 0);
+});
