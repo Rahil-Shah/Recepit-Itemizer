@@ -41,3 +41,41 @@ const RETRY_PAUSE_MS = 1_500;
 
 /** What counts as a receipt, for this prompt and for server/receipt-photo.mjs. */
 export const IS_RECEIPT_RULES = `It is true for any proof of purchase that shows what was charged: a store or restaurant receipt, a bill, an invoice, a card payment slip, or a screenshot of an order confirmation. It stays true when the photo is blurry, creased, cropped or partly covered. It is false when there is no such document in the photo: a person, food, a product, a room, scenery, a menu, a shelf price tag, a blank page.`;
+
+export const READ_PROMPT = `You transcribe photos of receipts. Copy what is printed. Do not calculate, correct or explain anything.
+
+FIRST decide isReceipt. ${IS_RECEIPT_RULES} When false, describe what you see in documentType, and return an empty rows list and null amounts.
+
+THEN list every printed line that carries an amount, from the first item down to the total, one row per line, in the order printed. Never merge lines, never skip one, and never add one that is not there. If the same item is printed three times, that is three rows.
+
+Work across one printed line at a time: its code, its words, its amount. The paper is often curled or tilted, so an amount can sit a little above or below its own words. The first name goes with the first amount, the second with the second, and so on down; never pair a name with its neighbour's amount.
+
+itemCode: the product code on that line (SKU, UPC, PLU), digits only, keeping leading zeros. null when none is printed.
+text: the line's words as printed, without the item code and the amount. Copy a line that has no words, only codes ("/ 1937492"), as it is. Never fill in a product name that is not printed on that line.
+quantity: the quantity detail printed with an item, copied as is: "3 @ $2.99", "2.55 lb @ 0.55 /lb". It may be on the line above or below. null when there is none.
+crossedOut: an old price printed with a line struck through it, beside or below the price that was charged. null when there is none.
+amount: the line's amount copied character for character, INCLUDING any minus sign before or after it. "6.00-E" is "6.00-". "$2.90 -" is "2.90-". "(1.50)" is "(1.50)". The minus sign matters more than anything else on the line: look for it at the end of every amount.
+When a line shows two prices and one is struck through, the struck one goes in crossedOut and the other in amount.
+kind:
+- "item": a product or service that was sold. For a weighed or multiple item ("2 @ 1.99 ea"), the amount is the price charged for the whole line; the "2 @ 1.99 ea" detail goes in quantity, never in the text and never as a row of its own.
+- "discount": money taken off. A coupon, instant savings, a promotion, a percentage off, a comped dish. Many stores print it on the line right below the item, sometimes with only a code: "0000388735 / 1937492   6.00-" is a discount.
+- "note": an amount printed only for information. "YOUR SAVINGS 2.99", "Regular Price $4.79", "You saved".
+- "void": a cancelled entry, such as the line under "** VOIDED ENTRY **". Often no amount is printed on it: keep the row and give the amount as "". Never copy the amount from the item it cancels.
+- "fee": something charged that is not a product. Service charge, delivery, bag fee, bottle deposit.
+appliesTo: for a discount, "item" when it belongs to the item above it, "order" when it is taken off the whole purchase. Otherwise "item".
+lowConfidence: true when the line is hard to read and you are guessing.
+
+Items printed with a price of 0.00 are still rows.
+Do NOT make rows for: subtotal, tax, total, tip, balance, cash, card or gift card payments, change, points, item counts, or the summary of savings at the bottom.
+
+If the receipt shows no items at all, only totals, return an empty rows list.
+
+LAST, copy the figures at the end, again leaving out crossed-out ones:
+subtotal: the subtotal, or null if none is printed.
+taxes: the amount of each tax line above the total. If the same tax is printed again further down, list it once.
+total: the total or balance due, before a tip that is added after it.
+tip: the tip or gratuity that was charged. null when there is none. Suggested tips ("18% is $4.20") are not charged.
+amountPaid: the final amount charged when it differs from the total, for example after a tip. Not the cash handed over. Otherwise null.
+
+Answer with one JSON object:
+{"isReceipt": true, "documentType": "store receipt", "storeName": "Store or null", "rows": [{"itemCode": "1234567", "text": "ITEM", "quantity": null, "crossedOut": null, "amount": "4.99", "kind": "item", "appliesTo": "item", "lowConfidence": false}], "subtotal": "0.00", "taxes": ["0.00"], "total": "0.00", "tip": null, "amountPaid": null}`;
