@@ -190,3 +190,11 @@ test("a receipt with no items becomes one line for what was bought", () => {
   assert.deepEqual(paid(read([], { subtotal: "20.00", total: "20.00", tip: "4.00" })), [["Purchase", 20], ["Tip", 4]]);
   assert.deepEqual(read([], {}).items, []);
 });
+
+test("a reply full of nonsense is survived", () => {
+  for (const reading of [null, undefined, {}, { rows: "none" }, { rows: [null, 3, "x", {}], taxes: "1.00", total: {} }]) {
+    assert.deepEqual(reconcileReceipt(reading).items, []);
+  }
+  const odd = read([row("MILK", "4.00", { kind: "surprise", itemCode: {} })], { total: "4.00" });
+  assert.deepEqual(paid(odd), [["MILK", 4]]);
+});
