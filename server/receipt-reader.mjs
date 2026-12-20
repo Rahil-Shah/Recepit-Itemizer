@@ -191,3 +191,95 @@ const isRetryable = (error) => error instanceof Error && "retryable" in error &&
 
 /** @param {number} ms */
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Read a receipt photo into items that have been checked against its total.
+ *
+ * `ask({ prompt, schema, temperature, escalate, timeoutMs })` sends the photo
+ * and a prompt to the model and resolves to the parsed JSON reply. When it
+ * fails it throws; an error with `retryable: true` (a busy model, a timeout, a
+ * garbled reply) is tried again, up to MAX_FAILURES, and any other ends the
+ * reading.
+ *
+ * @param {Ask} ask
+ * @param {{ now?: () => number, log?: (line: string) => void, pause?: (ms: number) => Promise<unknown> }} [options]
+ * @returns {Promise<Receipt>}
+ */
+export async function readReceipt(ask, { now = Date.now, log = console.log, pause = sleep } = {}) {
+  const started = now();
+  /** @type {Receipt | null} */
+  let best = null;
+  /** @type {Receipt | null} */
+  let totalOnly = null;
+  /**
+   * The first reading that did not add up, until it has been sent back once.
+   * @type {{ reading: Reading, receipt: Receipt } | null}
+   */
+  let toCorrect = null;
+  /** @type {unknown} */
+  let failure = null;
+  let escalate = false;
+  let reads = 0;
+  let failures = 0;
+
+  while (reads < MAX_READS && failures < MAX_FAILURES) {
+    if (failure) await pause(RETRY_PAUSE_MS);
+    const elapsed = now() - started;
+    if (reads + failures > 0 && elapsed > NEW_READ_DEADLINE_MS) break;
+
+    // Two misreadings in, a stronger model is worth its price and its wait. A
+    // model that just failed is usually busy or out of quota, which are both
+    // counted per model, so then it is simply the other one's turn.
+    escalate = failure ? !escalate : reads === MAX_READS - 1;
+    // Shown its own mistake once, and only once: a model that has defended a
+    // misreading twice does better without it in front of it.
+    const correcting = toCorrect;
+
+    /** @type {Reading} */
+    let reading;
+    try {
+      reading = await ask({
+        prompt: correcting ? secondLookPrompt(correcting.reading, correcting.receipt) : READ_PROMPT,
+        schema: READ_SCHEMA,
+        // Asking the same question at zero again would get the same answer.
+        temperature: reads === 0 || correcting ? 0 : 0.6,
+        escalate,
+        timeoutMs: Math.min(escalate ? SLOW_READ_TIMEOUT_MS : READ_TIMEOUT_MS, TOTAL_DEADLINE_MS - elapsed)
+      });
+      failure = null;
+    } catch (error) {
+      failure = error;
+      failures += 1;
+      log(`Receipt read ${reads + 1} failed: ${error instanceof Error ? error.message : error}`);
+      if (!isRetryable(error)) break;
+      continue;
+    }
+
+    reads += 1;
+    toCorrect = null;
+
+    if (reading?.isReceipt === false) {
+      if (best || totalOnly) break;
+      throw new NotAReceiptError(reading.documentType);
+    }
+
+    const receipt = reconcileReceipt(reading);
+    const { status, difference } = receipt.check;
+    log(`Receipt read ${reads}: ${receipt.items.length} items, ${status}, off by ${difference}`);
+    if (status === "total-only") {
+      // Two reads that both find no items mean there are none.
+      if (totalOnly) break;
+      totalOnly = receipt;
+    } else if (receipt.items.length > 0) {
+      if (!best || gap(receipt) < gap(best)) best = receipt;
+      // Without a printed total there is nothing to check a second read against.
+      if (status !== "mismatch") break;
+      if (!correcting) toCorrect = { reading, receipt };
+    }
+  }
+
+  const receipt = best ?? totalOnly;
+  if (!receipt) throw failure ?? new UnreadableReceiptError();
+  receipt.check.reads = reads;
+  return receipt;
+}
