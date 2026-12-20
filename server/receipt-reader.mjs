@@ -134,3 +134,31 @@ export class UnreadableReceiptError extends Error {
     this.name = "UnreadableReceiptError";
   }
 }
+
+/** @param {number} value */
+const money = (value) => Math.abs(value).toFixed(2);
+
+/**
+ * @param {Reading} reading
+ * @param {Receipt} receipt A mismatch.
+ */
+function secondLookPrompt(reading, receipt) {
+  const { check } = receipt;
+  const direction = check.difference > 0 ? "more than" : "less than";
+  return `${READ_PROMPT}
+
+You have already read this photo once, and the reading does not add up. Its lines and tax come to ${check.itemsTotal.toFixed(2)}, which is ${money(check.difference)} ${direction} the printed total of ${check.printedTotal?.toFixed(2)}. At least one row or figure is wrong.
+
+Read the photo again from the top and compare it with the first reading below. Look for:
+- a line that was skipped, or one listed twice
+- a price copied from the line above or below it, or a misread digit
+- a minus sign that was missed, or a discount listed as an item
+- an old price that is struck through, copied as the amount instead of the lower price that was charged
+- a tax line, tip or fee that was left out
+- a total or subtotal that was misread
+${suspectLines(receipt)}
+First reading:
+${JSON.stringify({ rows: reading.rows, subtotal: reading.subtotal, taxes: reading.taxes, total: reading.total, tip: reading.tip, amountPaid: reading.amountPaid })}
+
+Return the complete corrected transcription in the same format, copying only what is printed. Do not change a price just to make the sum work.`;
+}
