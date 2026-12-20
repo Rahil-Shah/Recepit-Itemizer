@@ -162,3 +162,23 @@ ${JSON.stringify({ rows: reading.rows, subtotal: reading.subtotal, taxes: readin
 
 Return the complete corrected transcription in the same format, copying only what is printed. Do not change a price just to make the sum work.`;
 }
+
+/**
+ * Rows whose amount is exactly the gap, or half of it: usually the culprit.
+ *
+ * @param {Receipt} receipt
+ */
+function suspectLines(receipt) {
+  const cents = Math.round(Math.abs(receipt.check.difference) * 100);
+  /** @param {number} amount */
+  const names = (amount) =>
+    receipt.items
+      .filter((item) => Math.round(Math.abs(item.price) * 100) === amount)
+      .map((item) => `"${item.name} ${Math.abs(item.price).toFixed(2)}"`);
+  const same = names(cents);
+  const half = cents % 2 === 0 ? names(cents / 2) : [];
+  return [
+    same.length > 0 ? `- the gap is exactly the amount of ${same.join(" and ")}: check whether that line is really printed that many times, each with its own amount, or is a void or a note\n` : "",
+    half.length > 0 ? `- the gap is exactly twice the amount of ${half.join(" and ")}: check whether that is money taken off\n` : ""
+  ].join("");
+}
