@@ -22,6 +22,10 @@ const MODEL_RE = /^[A-Za-z0-9._-]+$/;
 // and cap the length to bound abuse without guessing an exact size.
 const API_KEY_RE = /^[A-Za-z0-9._-]{20,512}$/;
 const DEFAULT_MODEL = "gemini-3.5-flash-lite";
+// The model a receipt is read with when the usual one is busy, or has misread
+// it twice (see server/receipt-reader.mjs).
+const DEFAULT_ESCALATION_MODEL = "gemini-3.5-flash";
+
 // Formats Gemini accepts for inline image data. An open /^image\// test let
 // "image/" plus arbitrary trailing text through to Google verbatim.
 const ALLOWED_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"]);
@@ -166,6 +170,10 @@ export function hasServerGeminiKey() {
 
 export function serverGeminiModel() {
   return process.env.GEMINI_MODEL || DEFAULT_MODEL;
+}
+
+export function escalationGeminiModel() {
+  return process.env.GEMINI_ESCALATION_MODEL || DEFAULT_ESCALATION_MODEL;
 }
 
 // A user's stored key, with the address the account is under (which decides
