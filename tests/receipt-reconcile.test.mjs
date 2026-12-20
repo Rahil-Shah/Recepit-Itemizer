@@ -198,3 +198,14 @@ test("a reply full of nonsense is survived", () => {
   const odd = read([row("MILK", "4.00", { kind: "surprise", itemCode: {} })], { total: "4.00" });
   assert.deepEqual(paid(odd), [["MILK", 4]]);
 });
+
+test("a long receipt with a dozen different promotions is settled quickly", () => {
+  const rows = [];
+  for (let index = 0; index < 60; index += 1) {
+    rows.push(row(`ITEM ${index}`, "5.00"));
+    rows.push(row(`Promo ${String.fromCharCode(97 + (index % 26))}`, "1.00", { kind: "discount" }));
+  }
+  const started = Date.now();
+  assert.equal(read(rows, { total: "300.00" }).check.status, "balanced");
+  assert.ok(Date.now() - started < 1000);
+});
