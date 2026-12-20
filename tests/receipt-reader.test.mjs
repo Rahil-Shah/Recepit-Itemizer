@@ -73,3 +73,15 @@ test("with no total printed there is nothing to check, so one read is enough", a
   assert.equal(result.check.status, "unverified");
   assert.equal(asked.length, 1);
 });
+
+test("a photo of something else is refused at once", async () => {
+  const { result, asked } = await run([{ isReceipt: false, documentType: "a cat", rows: [] }]);
+  assert.ok(result instanceof NotAReceiptError);
+  assert.equal(result.documentType, "a cat");
+  assert.equal(asked.length, 1);
+});
+
+test("but not once an earlier read found a receipt in it", async () => {
+  const { result } = await run([reading(["9.00"], "7.00"), { isReceipt: false }]);
+  assert.equal(result.check.status, "mismatch");
+});
