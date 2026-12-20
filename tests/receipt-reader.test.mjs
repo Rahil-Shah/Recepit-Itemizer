@@ -42,3 +42,17 @@ test("a receipt that adds up is read once", async () => {
   assert.equal(asked[0].escalate, false);
   assert.equal(asked[0].schema, READ_SCHEMA);
 });
+
+test("one that does not is sent back with the gap and the likely culprit", async () => {
+  const { result, asked } = await run([reading(["4.00", "3.00", "3.00"], "7.00"), reading(["4.00", "3.00"], "7.00")]);
+  assert.equal(result.check.status, "balanced");
+  assert.equal(result.check.reads, 2);
+  assert.match(asked[1].prompt, /come to 10\.00, which is 3\.00 more than the printed total of 7\.00/);
+  assert.match(asked[1].prompt, /gap is exactly the amount of "THING B 3\.00" and "THING C 3\.00"/);
+  assert.match(asked[1].prompt, /First reading:/);
+});
+
+test("a gap of twice a price points at a missed minus sign", async () => {
+  const { asked } = await run([reading(["9.00", "2.00"], "7.00"), reading(["9.00", "2.00-"], "7.00")]);
+  assert.match(asked[1].prompt, /exactly twice the amount of "THING B 2\.00"/);
+});
