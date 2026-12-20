@@ -264,8 +264,10 @@ export async function resolveApiKeyOrRespond(prisma, req, res) {
  *
  * Resolves to { ok, status, text }. Upstream failures are reported, not thrown
  * -- each route words its own error, and a 429 from Google is not a bug here.
+ *
+ * @param {{ apiKey: string, model: string, parts: object[], tools?: object[], generationConfig?: object, timeoutMs?: number }} call
  */
-export async function callGemini({ apiKey, model, parts, tools }) {
+export async function callGemini({ apiKey, model, parts, tools, generationConfig, timeoutMs = UPSTREAM_TIMEOUT_MS }) {
   if (!isValidModelName(model)) {
     return { ok: false, status: 400, text: "Invalid model name." };
   }
@@ -283,8 +285,8 @@ export async function callGemini({ apiKey, model, parts, tools }) {
   const upstream = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-    body: JSON.stringify({ contents: [{ parts }], ...(tools ? { tools } : {}) }),
-    signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS)
+    body: JSON.stringify({ contents: [{ parts }], ...(tools ? { tools } : {}), ...(generationConfig ? { generationConfig } : {}) }),
+    signal: AbortSignal.timeout(timeoutMs)
   });
 
   console.log(`Gemini response received in ${Date.now() - startTime}ms`);
