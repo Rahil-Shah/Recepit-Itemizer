@@ -144,3 +144,23 @@ test("a failure after a usable read keeps what there is", async () => {
   assert.equal(result.check.status, "mismatch");
   assert.equal(result.check.reads, 1);
 });
+
+test("no new read is started once a minute has gone", async () => {
+  const { result, asked } = await run([reading(["9.00"], "7.00")], [0, 0, 61_000]);
+  assert.equal(asked.length, 1);
+  assert.equal(result.check.status, "mismatch");
+});
+
+test("the schema asks for every field it lists, in order", () => {
+  const check = (schema) => {
+    if (schema.type === "OBJECT") {
+      const names = Object.keys(schema.properties);
+      assert.deepEqual(schema.required, names);
+      assert.deepEqual(schema.propertyOrdering, names);
+      names.forEach((name) => check(schema.properties[name]));
+    }
+    if (schema.type === "ARRAY") check(schema.items);
+  };
+  check(READ_SCHEMA);
+  assert.deepEqual(READ_SCHEMA.properties.rows.items.properties.kind.enum, ROW_KINDS);
+});
