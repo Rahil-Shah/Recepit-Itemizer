@@ -67,3 +67,9 @@ test("the third read starts clean on the stronger model, and the closest answer 
   assert.equal(result.check.difference, 0.5);
   assert.equal(result.check.reads, 3);
 });
+
+test("with no total printed there is nothing to check, so one read is enough", async () => {
+  const { result, asked } = await run([reading(["4.00"], null)]);
+  assert.equal(result.check.status, "unverified");
+  assert.equal(asked.length, 1);
+});
