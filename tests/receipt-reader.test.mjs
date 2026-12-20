@@ -56,3 +56,14 @@ test("a gap of twice a price points at a missed minus sign", async () => {
   const { asked } = await run([reading(["9.00", "2.00"], "7.00"), reading(["9.00", "2.00-"], "7.00")]);
   assert.match(asked[1].prompt, /exactly twice the amount of "THING B 2\.00"/);
 });
+
+test("the third read starts clean on the stronger model, and the closest answer wins", async () => {
+  const { result, asked } = await run([reading(["9.00"], "7.00"), reading(["7.50"], "7.00"), reading(["8.00"], "7.00")]);
+  assert.equal(asked.length, MAX_READS);
+  assert.equal(asked[2].escalate, true);
+  assert.ok(asked[2].temperature > 0);
+  assert.doesNotMatch(asked[2].prompt, /First reading:/);
+  assert.equal(result.check.status, "mismatch");
+  assert.equal(result.check.difference, 0.5);
+  assert.equal(result.check.reads, 3);
+});
