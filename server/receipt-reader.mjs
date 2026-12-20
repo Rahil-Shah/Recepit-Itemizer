@@ -38,3 +38,6 @@ const READ_TIMEOUT_MS = 40_000;
 const SLOW_READ_TIMEOUT_MS = 75_000;
 // Long enough for a busy moment to pass, short enough not to be noticed.
 const RETRY_PAUSE_MS = 1_500;
+
+/** What counts as a receipt, for this prompt and for server/receipt-photo.mjs. */
+export const IS_RECEIPT_RULES = `It is true for any proof of purchase that shows what was charged: a store or restaurant receipt, a bill, an invoice, a card payment slip, or a screenshot of an order confirmation. It stays true when the photo is blurry, creased, cropped or partly covered. It is false when there is no such document in the photo: a person, food, a product, a room, scenery, a menu, a shelf price tag, a blank page.`;
