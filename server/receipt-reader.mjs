@@ -79,3 +79,40 @@ amountPaid: the final amount charged when it differs from the total, for example
 
 Answer with one JSON object:
 {"isReceipt": true, "documentType": "store receipt", "storeName": "Store or null", "rows": [{"itemCode": "1234567", "text": "ITEM", "quantity": null, "crossedOut": null, "amount": "4.99", "kind": "item", "appliesTo": "item", "lowConfidence": false}], "subtotal": "0.00", "taxes": ["0.00"], "total": "0.00", "tip": null, "amountPaid": null}`;
+
+const nullableText = { type: "STRING", nullable: true };
+
+/** The reply's shape, in the schema dialect generateContent takes. */
+export const READ_SCHEMA = {
+  type: "OBJECT",
+  properties: {
+    isReceipt: { type: "BOOLEAN" },
+    documentType: { type: "STRING" },
+    storeName: nullableText,
+    rows: {
+      type: "ARRAY",
+      items: {
+        type: "OBJECT",
+        properties: {
+          itemCode: nullableText,
+          text: { type: "STRING" },
+          quantity: nullableText,
+          crossedOut: nullableText,
+          amount: { type: "STRING" },
+          kind: { type: "STRING", enum: ROW_KINDS },
+          appliesTo: { type: "STRING", enum: ["item", "order"] },
+          lowConfidence: { type: "BOOLEAN" }
+        },
+        required: ["itemCode", "text", "quantity", "crossedOut", "amount", "kind", "appliesTo", "lowConfidence"],
+        propertyOrdering: ["itemCode", "text", "quantity", "crossedOut", "amount", "kind", "appliesTo", "lowConfidence"]
+      }
+    },
+    subtotal: nullableText,
+    taxes: { type: "ARRAY", items: { type: "STRING" } },
+    total: nullableText,
+    tip: nullableText,
+    amountPaid: nullableText
+  },
+  required: ["isReceipt", "documentType", "storeName", "rows", "subtotal", "taxes", "total", "tip", "amountPaid"],
+  propertyOrdering: ["isReceipt", "documentType", "storeName", "rows", "subtotal", "taxes", "total", "tip", "amountPaid"]
+};
