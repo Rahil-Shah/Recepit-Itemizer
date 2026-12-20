@@ -176,6 +176,11 @@ export function escalationGeminiModel() {
   return process.env.GEMINI_ESCALATION_MODEL || DEFAULT_ESCALATION_MODEL;
 }
 
+/** Whether a model id is safe to put in the request URL. */
+export function isValidModelName(model) {
+  return MODEL_RE.test(model);
+}
+
 // A user's stored key, with the address the account is under (which decides
 // whether the shared key is theirs to use). `key` is null when they have none;
 // `undecryptable` is set when one is stored but can no longer be read.
@@ -261,7 +266,7 @@ export async function resolveApiKeyOrRespond(prisma, req, res) {
  * -- each route words its own error, and a 429 from Google is not a bug here.
  */
 export async function callGemini({ apiKey, model, parts, tools }) {
-  if (!MODEL_RE.test(model)) {
+  if (!isValidModelName(model)) {
     return { ok: false, status: 400, text: "Invalid model name." };
   }
 
