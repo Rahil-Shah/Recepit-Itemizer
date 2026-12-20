@@ -116,3 +116,21 @@ export const READ_SCHEMA = {
   required: ["isReceipt", "documentType", "storeName", "rows", "subtotal", "taxes", "total", "tip", "amountPaid"],
   propertyOrdering: ["isReceipt", "documentType", "storeName", "rows", "subtotal", "taxes", "total", "tip", "amountPaid"]
 };
+
+/** The photo is not of a receipt. */
+export class NotAReceiptError extends Error {
+  /** @param {unknown} documentType What the photo shows instead. */
+  constructor(documentType) {
+    super("This photo doesn't look like a receipt.");
+    this.name = "NotAReceiptError";
+    this.documentType = String(documentType ?? "").slice(0, 80);
+  }
+}
+
+/** It is a receipt, but nothing on it could be read. */
+export class UnreadableReceiptError extends Error {
+  constructor() {
+    super("No items could be read from this receipt.");
+    this.name = "UnreadableReceiptError";
+  }
+}
