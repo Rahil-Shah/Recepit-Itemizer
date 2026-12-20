@@ -124,3 +124,23 @@ test("a busy model is given a moment, then the other one is asked", async () => 
   assert.deepEqual(asked.map((question) => question.escalate), [false, true, false]);
   assert.equal(pauses.length, 2);
 });
+
+test("every attempt failing reports the last failure", async () => {
+  const last = busy();
+  const { result, asked } = await run([busy(), busy(), last]);
+  assert.equal(result, last);
+  assert.equal(asked.length, MAX_FAILURES);
+});
+
+test("a refusal that would only be repeated is not repeated", async () => {
+  const refused = new Error("bad key");
+  const { result, asked } = await run([refused]);
+  assert.equal(result, refused);
+  assert.equal(asked.length, 1);
+});
+
+test("a failure after a usable read keeps what there is", async () => {
+  const { result } = await run([reading(["9.00"], "7.00"), new Error("bad key")]);
+  assert.equal(result.check.status, "mismatch");
+  assert.equal(result.check.reads, 1);
+});
