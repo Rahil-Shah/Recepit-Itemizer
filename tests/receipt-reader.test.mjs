@@ -1,0 +1,44 @@
+// When a photo is read again, and when it is not (server/receipt-reader.mjs).
+import test from "node:test";
+import assert from "node:assert/strict";
+import { MAX_FAILURES, MAX_READS, NotAReceiptError, READ_SCHEMA, UnreadableReceiptError, readReceipt } from "../server/receipt-reader.mjs";
+import { ROW_KINDS } from "../server/receipt-reconcile.mjs";
+
+const reading = (prices, total, extra = {}) => ({
+  isReceipt: true,
+  storeName: "Store",
+  rows: prices.map((amount, index) => ({ itemCode: null, text: `THING ${"ABCDEFG"[index]}`, quantity: null, amount, kind: "item", appliesTo: "item", lowConfidence: false })),
+  subtotal: null,
+  taxes: [],
+  total,
+  tip: null,
+  amountPaid: null,
+  ...extra
+});
+const busy = () => Object.assign(new Error("busy"), { retryable: true });
+
+/** Reads with each answer in turn, recording what was asked and any waiting. */
+async function run(answers, clock = [0]) {
+  const asked = [];
+  const pauses = [];
+  let tick = 0;
+  const ask = async (question) => {
+    asked.push(question);
+    const answer = answers[asked.length - 1];
+    if (answer instanceof Error) throw answer;
+    return answer;
+  };
+  const options = { log() {}, pause: async (ms) => pauses.push(ms), now: () => clock[Math.min(tick++, clock.length - 1)] };
+  const result = await readReceipt(ask, options).catch((error) => error);
+  return { result, asked, pauses };
+}
+
+test("a receipt that adds up is read once", async () => {
+  const { result, asked } = await run([reading(["4.00", "3.00"], "7.00")]);
+  assert.equal(result.check.status, "balanced");
+  assert.equal(result.check.reads, 1);
+  assert.equal(asked.length, 1);
+  assert.equal(asked[0].temperature, 0);
+  assert.equal(asked[0].escalate, false);
+  assert.equal(asked[0].schema, READ_SCHEMA);
+});
