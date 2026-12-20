@@ -102,3 +102,25 @@ test("nothing legible at all is an error, after every attempt", async () => {
   assert.ok(result instanceof UnreadableReceiptError);
   assert.equal(asked.length, MAX_READS);
 });
+
+test("a busy moment does not cost a receipt its read on the stronger model", async () => {
+  const { result, asked } = await run([reading(["9.00"], "7.00"), busy(), reading(["8.00"], "7.00"), reading(["7.00"], "7.00")]);
+  assert.equal(result.check.status, "balanced");
+  assert.equal(result.check.reads, 3);
+  assert.deepEqual(asked.map((question) => question.escalate), [false, false, true, true]);
+  // The mistake is still pointed out, by whichever model gets to answer.
+  assert.match(asked[2].prompt, /First reading:/);
+
+  // Reads and failures together still come to an end.
+  const off = reading(["9.00"], "7.00");
+  const worst = await run([busy(), off, busy(), off, off, off, off, off]);
+  assert.equal(worst.asked.length, 5);
+  assert.equal(worst.result.check.status, "mismatch");
+});
+
+test("a busy model is given a moment, then the other one is asked", async () => {
+  const { result, asked, pauses } = await run([busy(), busy(), reading(["7.00"], "7.00")]);
+  assert.equal(result.check.status, "balanced");
+  assert.deepEqual(asked.map((question) => question.escalate), [false, true, false]);
+  assert.equal(pauses.length, 2);
+});
