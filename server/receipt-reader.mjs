@@ -182,3 +182,12 @@ function suspectLines(receipt) {
     half.length > 0 ? `- the gap is exactly twice the amount of ${half.join(" and ")}: check whether that is money taken off\n` : ""
   ].join("");
 }
+
+/** @param {Receipt} receipt */
+const gap = (receipt) => (receipt.check.status === "balanced" ? 0 : Math.abs(receipt.check.difference));
+
+/** @param {unknown} error */
+const isRetryable = (error) => error instanceof Error && "retryable" in error && error.retryable === true;
+
+/** @param {number} ms */
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
