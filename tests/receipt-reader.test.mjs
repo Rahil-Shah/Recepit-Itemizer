@@ -85,3 +85,20 @@ test("but not once an earlier read found a receipt in it", async () => {
   const { result } = await run([reading(["9.00"], "7.00"), { isReceipt: false }]);
   assert.equal(result.check.status, "mismatch");
 });
+
+test("a receipt with no items is looked at twice before it is taken to have none", async () => {
+  const slip = reading([], "15.73", { taxes: ["0.83"] });
+  const { result, asked } = await run([slip, slip]);
+  assert.equal(asked.length, 2);
+  assert.equal(result.check.status, "total-only");
+  assert.equal(result.items[0].price, 14.9);
+
+  const found = await run([slip, reading(["15.73"], "15.73")]);
+  assert.equal(found.result.check.status, "balanced");
+});
+
+test("nothing legible at all is an error, after every attempt", async () => {
+  const { result, asked } = await run([reading([], null), reading([], null), reading([], null)]);
+  assert.ok(result instanceof UnreadableReceiptError);
+  assert.equal(asked.length, MAX_READS);
+});
