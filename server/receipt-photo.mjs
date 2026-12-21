@@ -66,3 +66,25 @@ const CHECK_SCHEMA = {
   required: ["documentType", "isReceipt"],
   propertyOrdering: ["documentType", "isReceipt"]
 };
+
+/**
+ * One model's answer. Throws when it gives none.
+ *
+ * @param {string} apiKey
+ * @param {string} model
+ * @param {{ mimeType: string, data: string }} photo
+ * @returns {Promise<boolean>}
+ */
+async function askShowsReceipt(apiKey, model, photo) {
+  const upstream = await callGemini({
+    apiKey,
+    model,
+    parts: [{ text: CHECK_PROMPT }, { inlineData: photo }],
+    generationConfig: { temperature: 0, maxOutputTokens: 1024, responseMimeType: "application/json", responseSchema: CHECK_SCHEMA },
+    timeoutMs: CHECK_TIMEOUT_MS
+  });
+  if (!upstream.ok) throw new Error(`status ${upstream.status}`);
+  const answer = parseJsonFromReply(extractResponseText(upstream.text));
+  if (typeof answer?.isReceipt !== "boolean") throw new Error("no answer in the reply");
+  return answer.isReceipt;
+}
