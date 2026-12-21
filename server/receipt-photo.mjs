@@ -1,0 +1,24 @@
+// @ts-check
+// Whether a photo may be saved with a receipt: only when it shows one.
+//
+// Reading a receipt already answers that, so a successful read hands back a
+// photo pass, and a save that carries it goes straight through. A photo that
+// arrives without one (attached to a bank transaction, sent by an API client
+// or an assistant, or saved after a read that failed) gets a quick look of its
+// own first.
+//
+// The pass vouches for the account, not for the exact image: the browser reads
+// a 2400px copy and saves a 1600px one, so the bytes never match. All that a
+// forged pairing would gain someone is an odd picture on their own receipt.
+
+import crypto from "node:crypto";
+import { callGemini, escalationGeminiModel, extractResponseText, parseJsonFromReply, resolveApiKey, serverGeminiModel } from "./gemini.mjs";
+import { IS_RECEIPT_RULES } from "./receipt-reader.mjs";
+
+export const NOT_A_RECEIPT_CODE = "not_a_receipt";
+export const NOT_A_RECEIPT_MESSAGE = "This photo doesn't look like a receipt, so it can't be saved.";
+
+// Splitting a long receipt between people can wait until after dinner.
+const PASS_TTL_MS = 24 * 60 * 60 * 1000;
+// Someone is waiting on the Save button, for two of these at worst.
+const CHECK_TIMEOUT_MS = 12_000;
