@@ -22,3 +22,24 @@ export const NOT_A_RECEIPT_MESSAGE = "This photo doesn't look like a receipt, so
 const PASS_TTL_MS = 24 * 60 * 60 * 1000;
 // Someone is waiting on the Save button, for two of these at worst.
 const CHECK_TIMEOUT_MS = 12_000;
+
+/**
+ * @param {string} userId
+ * @param {string} expires
+ */
+function signature(userId, expires) {
+  return crypto
+    .createHmac("sha256", process.env.AUTH_SESSION_SECRET ?? "")
+    .update(["receipt-photo", userId, expires].join("\n"))
+    .digest("base64url");
+}
+
+/**
+ * Proof, for the next day, that this account just had a receipt photo read.
+ *
+ * @param {string} userId
+ */
+export function issuePhotoPass(userId, now = Date.now()) {
+  const expires = String(now + PASS_TTL_MS);
+  return `${expires}.${signature(userId, expires)}`;
+}
