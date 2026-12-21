@@ -53,3 +53,16 @@ export function isPhotoPassValid(pass, userId, now = Date.now()) {
   if (!match || Number(match[1]) < now) return false;
   return crypto.timingSafeEqual(Buffer.from(match[2]), Buffer.from(signature(userId, match[1])));
 }
+
+const CHECK_PROMPT = `Look at this photo and decide isReceipt. ${IS_RECEIPT_RULES}
+
+documentType: a few words on what the photo shows.
+
+Answer with one JSON object: {"documentType": "store receipt", "isReceipt": true}`;
+
+const CHECK_SCHEMA = {
+  type: "OBJECT",
+  properties: { documentType: { type: "STRING" }, isReceipt: { type: "BOOLEAN" } },
+  required: ["documentType", "isReceipt"],
+  propertyOrdering: ["documentType", "isReceipt"]
+};
