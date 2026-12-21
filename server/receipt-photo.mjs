@@ -88,3 +88,33 @@ async function askShowsReceipt(apiKey, model, photo) {
   if (typeof answer?.isReceipt !== "boolean") throw new Error("no answer in the reply");
   return answer.isReceipt;
 }
+
+/**
+ * Asks whether a photo shows a receipt. Null when there is no telling: no key
+ * to ask with, or no answer from either model. One being busy is common, and
+ * must not be a way past the check.
+ *
+ * @param {any} prisma
+ * @param {string} userId
+ * @param {{ mimeType: string, data: string }} photo
+ * @returns {Promise<boolean | null>}
+ */
+async function showsReceipt(prisma, userId, photo) {
+  /** @type {string | null | undefined} */
+  let apiKey;
+  try {
+    apiKey = await resolveApiKey(prisma, userId);
+  } catch (error) {
+    console.error("Could not check a receipt photo:", error instanceof Error ? error.message : error);
+  }
+  if (!apiKey) return null;
+
+  for (const model of new Set([serverGeminiModel(), escalationGeminiModel()])) {
+    try {
+      return await askShowsReceipt(apiKey, model, photo);
+    } catch (error) {
+      console.error(`Could not check a receipt photo with ${model}:`, error instanceof Error ? error.message : error);
+    }
+  }
+  return null;
+}
