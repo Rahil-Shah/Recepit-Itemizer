@@ -118,3 +118,16 @@ async function showsReceipt(prisma, userId, photo) {
   }
   return null;
 }
+
+/**
+ * Whether this photo may be saved. Only a clear "that is not a receipt" is
+ * refused: when the check cannot run, the person's receipt is worth more than
+ * the certainty, and an account with no Gemini key can still keep photos.
+ *
+ * @param {any} prisma
+ * @param {{ userId: string, photo: { mimeType: string, data: string } | null, pass?: unknown }} request
+ */
+export async function mayKeepPhoto(prisma, { userId, photo, pass }) {
+  if (!photo || isPhotoPassValid(pass, userId)) return true;
+  return (await showsReceipt(prisma, userId, photo)) !== false;
+}
