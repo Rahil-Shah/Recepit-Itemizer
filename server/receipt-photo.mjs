@@ -43,3 +43,13 @@ export function issuePhotoPass(userId, now = Date.now()) {
   const expires = String(now + PASS_TTL_MS);
   return `${expires}.${signature(userId, expires)}`;
 }
+
+/**
+ * @param {unknown} pass
+ * @param {string} userId
+ */
+export function isPhotoPassValid(pass, userId, now = Date.now()) {
+  const match = /^(\d{1,16})\.([\w-]{43})$/.exec(typeof pass === "string" ? pass : "");
+  if (!match || Number(match[1]) < now) return false;
+  return crypto.timingSafeEqual(Buffer.from(match[2]), Buffer.from(signature(userId, match[1])));
+}
