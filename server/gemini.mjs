@@ -1,8 +1,8 @@
-// Server-side Gemini proxy.
+// The server's side of Gemini: whose key to use, and how to call it. Reading a
+// receipt with it is server/receipt-parse.mjs.
 //
 // Gemini API keys are secrets and must NEVER be sent to the browser. The client
-// uploads the receipt image here and the server calls Gemini with a key it
-// holds. A user may supply their own key (stored encrypted at rest, keyed to
+// uploads the receipt image and the server calls Gemini with a key it holds. A user may supply their own key (stored encrypted at rest, keyed to
 // their account); when they haven't, the shared key from process env is used.
 // Either way the key stays server-side.
 

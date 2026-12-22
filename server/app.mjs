@@ -284,8 +284,8 @@ export function createApp({ prisma, plaid }) {
   const bank = createBank(prisma, plaid);
   bank.register(app, requireAuth, requireAdmin);
 
-  // Gemini config + image-parsing proxy. Keys (shared or per-user) stay
-  // server-side and are never returned to the browser (see server/gemini.mjs).
+  // Gemini config and keys. Keys (shared or per-user) stay server-side and are
+  // never returned to the browser (see server/gemini.mjs).
   registerGemini(app, requireAuth, prisma);
   // Reads a receipt photo into items that add up to its total.
   registerReceiptParse(app, requireAuth, prisma);
