@@ -11,6 +11,7 @@ import { createAuth } from "./auth.mjs";
 import { createBank } from "./bank.mjs";
 import { registerGemini } from "./gemini.mjs";
 import { registerReceiptParse } from "./receipt-parse.mjs";
+import { mayKeepPhoto, NOT_A_RECEIPT_CODE, NOT_A_RECEIPT_MESSAGE } from "./receipt-photo.mjs";
 import { registerItemIdentity } from "./item-identity.mjs";
 import { identificationFields, normalizeStoredItemCode } from "./identification.mjs";
 import { createRateLimiter, createSingleFlight } from "./rate-limit.mjs";
@@ -597,6 +598,10 @@ export function createApp({ prisma, plaid }) {
             error: `You have reached the limit of ${limit} saved receipts. Delete one to save another.`
           });
         }
+      }
+
+      if (!(await mayKeepPhoto(prisma, { userId: req.userId, photo: image, pass: body.photoPass }))) {
+        return res.status(422).json({ error: NOT_A_RECEIPT_MESSAGE, code: NOT_A_RECEIPT_CODE });
       }
 
       const result = await prisma.$transaction(async (tx) => {
