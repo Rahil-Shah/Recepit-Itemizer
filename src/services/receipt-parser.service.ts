@@ -63,6 +63,19 @@ namespace ReceiptRing.Services {
       return items;
     }
 
+    /** The total printed in the text, or null when it has none. */
+    parsePrintedTotal(text: string): number | null {
+      const totals = text
+        .split(/\n+/)
+        .map((line) => line.trim())
+        .filter((line) => this.totalLine.test(line))
+        .map((line) => line.match(this.amountPattern))
+        .filter((match): match is RegExpMatchArray => match !== null)
+        .map((match) => this.parseAmount(match[1], match[2]))
+        .filter((total) => Number.isFinite(total) && total !== 0);
+      return totals.length > 0 ? totals[totals.length - 1] : null;
+    }
+
     private parseLine(line: string, pendingCode?: string): Domain.PurchaseItem | null {
       const match = line.match(this.amountPattern);
       if (!match || match.index === undefined) return null;
