@@ -64,8 +64,8 @@ export const ROUTES = [
   ["delete", "/people/{id}", "Remove a person", { auth: "user", tag: "People", params: [idParam("id", "Person id")] }],
 
   ["get", "/receipts", "Every saved receipt, with lines, people and splits", { auth: "user", tag: "Receipts", response: { type: "array", items: ref("Receipt") } }],
-  ["post", "/receipts", "Save a receipt", { auth: "user", tag: "Receipts", body: "SaveReceipt", response: "Receipt", status: 201 }],
-  ["put", "/receipts/{id}", "Replace a saved receipt's contents", { auth: "user", tag: "Receipts", body: "SaveReceipt", response: "Receipt", params: [idParam("id", "Receipt id")] }],
+  ["post", "/receipts", "Save a receipt", { auth: "user", tag: "Receipts", body: "SaveReceipt", response: "Receipt", status: 201, unprocessable: "The photo does not show a receipt (code not_a_receipt)" }],
+  ["put", "/receipts/{id}", "Replace a saved receipt's contents", { auth: "user", tag: "Receipts", body: "SaveReceipt", response: "Receipt", params: [idParam("id", "Receipt id")], unprocessable: "The photo does not show a receipt (code not_a_receipt)" }],
   ["delete", "/receipts/{id}", "Delete a receipt", { auth: "user", tag: "Receipts", params: [idParam("id", "Receipt id")] }],
   ["get", "/receipts/{id}/image", "The receipt photo (binary)", { auth: "user", tag: "Receipts", params: [idParam("id", "Receipt id")], binary: true }],
   ["post", "/receipts/{id}/shares", "Create an expiring public link", { auth: "user", tag: "Sharing", body: "CreateShare", response: "ShareLink", status: 201, params: [idParam("id", "Receipt id")] }],
@@ -106,7 +106,7 @@ export const ROUTES = [
 ];
 
 const SCHEMAS = {
-  Error: { type: "object", properties: { error: { type: "string" } }, required: ["error"] },
+  Error: { type: "object", properties: { error: { type: "string" }, code: { type: "string", description: "Set when a caller may want to act on the reason" } }, required: ["error"] },
   Credentials: {
     type: "object",
     required: ["email", "password"],
@@ -436,6 +436,7 @@ function operation([method, path, summary, options]) {
   responses["400"] = { description: "The request was not valid", ...json(ref("Error")) };
   if (options.auth !== "none") responses["401"] = { description: "Not signed in", ...json(ref("Error")) };
   if (options.auth === "admin") responses["403"] = { description: "Not an admin account", ...json(ref("Error")) };
+  if (options.unprocessable) responses["422"] = { description: options.unprocessable, ...json(ref("Error")) };
   responses["429"] = { description: "Rate limited; see Retry-After", ...json(ref("Error")) };
 
   return [
