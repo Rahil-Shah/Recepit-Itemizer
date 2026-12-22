@@ -75,6 +75,17 @@ test("parse: no key, bad input, then a receipt that adds up", async () => {
   assert.deepEqual(body.generationConfig.responseSchema, READ_SCHEMA);
   assert.equal(body.generationConfig.temperature, 0);
   assert.equal(body.contents[0].parts[1].inlineData.data, JPEG_BASE64);
+});
+
+test("parse: one that does not add up is read again, and the misreading is not what comes back", async () => {
+  const admin = await server.admin();
+  const before = seen.length;
+  replies.push(costco([printed("MILK", "4.00"), printed("EGGS", "8.00")], "10.00"), costco([printed("MILK", "4.00"), printed("EGGS", "5.00")], "10.00"));
+  const parsed = await admin.post("/api/gemini/parse", photo);
+  assert.equal(parsed.body.check.status, "balanced");
+  assert.equal(parsed.body.check.reads, 2);
+  assert.equal(parsed.body.items[1].price, 5);
+  assert.match(seen[before + 1].body.contents[0].parts[0].text, /does not add up/);
 
 
 });
