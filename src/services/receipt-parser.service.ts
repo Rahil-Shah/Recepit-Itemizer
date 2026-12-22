@@ -49,7 +49,15 @@ namespace ReceiptRing.Services {
           // nothing. A code carried past a Subtotal row would attach itself to
           // an item further down the receipt that it has nothing to do with.
           pendingCode = undefined;
-          if (item) items.push(item);
+          if (!item) return;
+
+          const above = items[items.length - 1];
+          if (item.amount < 0 && !/[a-z]/i.test(item.label) && above && above.amount + item.amount >= 0) {
+            // A discount with no words of its own comes off the line above it.
+            above.amount = Number((above.amount + item.amount).toFixed(2));
+            return;
+          }
+          items.push(item);
         });
 
       return items;
