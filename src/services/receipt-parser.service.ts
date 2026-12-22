@@ -6,7 +6,12 @@ namespace ReceiptRing.Services {
     // matching partway into a longer number: "Tv 10999.00" matched "999.00"
     // and the stray "1" was absorbed into the label, booking a $10,999 TV as
     // $999. Anchor to start-of-line or whitespace and accept any length.
-    private readonly amountPattern = /(?:^|\s)(-?\$?\s*\d+(?:,\d{3})*[,.]\d{2}|-?\$\s*\d+)\s*$/;
+    // Money off is as often printed with its minus behind it, sometimes with a
+    // tax flag after that: "6.00-", "4.00-A".
+    private readonly amountPattern = /(?:^|\s)(-?\$?\s*\d+(?:,\d{3})*[,.]\d{2}|-?\$\s*\d+)\s*(-[A-Z]?)?\s*$/;
+    private readonly totalLine = /^(?:grand\s+)?total\b/i;
+    // "/ 1937492": a discount that names the item it belongs to and nothing else.
+    private readonly codeReference = /^\/\s*\d+$/;
     // A run of four or more digits sitting on its own in the label is the
     // item's SKU/PLU. It used to be deleted outright, which threw away the one
     // token that names the product unambiguously -- "GV SHRD MOZZ 8Z" is a
