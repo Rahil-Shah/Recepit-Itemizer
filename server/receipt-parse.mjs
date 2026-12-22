@@ -43,3 +43,61 @@ export class ModelCallError extends Error {
 
 /** @param {number} status */
 const isTransient = (status) => status === 408 || status === 429 || status >= 500;
+
+/**
+ * The `ask` that readReceipt works through, for one photo.
+ *
+ * @param {{ apiKey: string, model: string, mimeType: string, data: string }} photo
+ * @returns {import("./receipt-reader.mjs").Ask}
+ */
+export function askGemini({ apiKey, model, mimeType, data }) {
+  return async ({ prompt, schema, temperature, escalate, timeoutMs }) => {
+    /** @param {string} chosen */
+    const call = (chosen) =>
+      callGemini({
+        apiKey,
+        model: chosen,
+        parts: [{ text: prompt }, { inlineData: { mimeType, data } }],
+        generationConfig: {
+          temperature,
+          maxOutputTokens: MAX_OUTPUT_TOKENS,
+          responseMimeType: "application/json",
+          responseSchema: schema
+        },
+        timeoutMs
+      });
+
+    let upstream;
+    try {
+      const second = escalationGeminiModel();
+      upstream = await call(escalate ? second : model);
+      // Not every key can use every model.
+      if (escalate && second !== model && (upstream.status === 404 || upstream.status === 403)) {
+        upstream = await call(model);
+      }
+    } catch (error) {
+      const name = error instanceof Error ? error.name : "";
+      if (name === "TimeoutError" || name === "AbortError") {
+        throw new ModelCallError("The receipt parser took too long. Try again.", { status: 504, retryable: true });
+      }
+      throw new ModelCallError(`Could not reach the receipt parser: ${error instanceof Error ? error.message : error}`, {
+        status: 502,
+        retryable: true
+      });
+    }
+
+    if (!upstream.ok) {
+      console.error("Gemini upstream error:", upstream.status, upstream.text.slice(0, 300));
+      throw new ModelCallError(`Receipt parsing failed: ${describeUpstreamError(upstream)}`, {
+        status: upstream.status === 400 ? 400 : 502,
+        retryable: isTransient(upstream.status)
+      });
+    }
+
+    try {
+      return parseJsonFromReply(extractResponseText(upstream.text));
+    } catch {
+      throw new ModelCallError("The receipt parser gave an answer that could not be read. Try again.", { status: 502, retryable: true });
+    }
+  };
+}
