@@ -86,3 +86,14 @@ test("editing one: the photo it has is kept when the new one is refused", async 
   assert.equal(edited.status, 200);
   assert.equal(edited.asked, 0);
 });
+
+test("a photo that was just read is not looked at twice, but only for whoever read it", async () => {
+  const admin = await server.admin();
+  answer = CAT;
+  const own = await send(admin, "post", "/api/receipts", payload({ photoPass: issuePhotoPass(admin.user.id) }));
+  assert.equal(own.status, 201);
+  assert.equal(own.asked, 0);
+
+  const borrowed = await send(admin, "post", "/api/receipts", payload({ photoPass: issuePhotoPass("someone-else") }));
+  assert.equal(borrowed.status, 422);
+});
