@@ -59,8 +59,15 @@ namespace ReceiptRing.Services {
       const match = line.match(this.amountPattern);
       if (!match || match.index === undefined) return null;
 
-      const amount = this.parseAmount(match[1]);
-      const withoutMarks = line.slice(0, match.index).replace(/[*#@]/g, "");
+      const amount = this.parseAmount(match[1], match[2]);
+      // The bullet and colon are how a photo's lines are written out for editing
+      // (see AppController.applyParsedReceiptJson), not part of the name.
+      const withoutMarks = line
+        .slice(0, match.index)
+        .replace(/[*#@]/g, "")
+        .replace(/^-\s+/, "")
+        .replace(/\s*:\s*$/, "")
+        .trim();
       // A code printed on the item's own line describes it more directly than
       // one on the line above, so an inline code wins.
       const itemCode = this.extractItemCode(withoutMarks) ?? pendingCode;
