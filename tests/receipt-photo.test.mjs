@@ -97,3 +97,35 @@ test("a photo that was just read is not looked at twice, but only for whoever re
   const borrowed = await send(admin, "post", "/api/receipts", payload({ photoPass: issuePhotoPass("someone-else") }));
   assert.equal(borrowed.status, 422);
 });
+
+test("one busy model is not a way past the check", async () => {
+  const admin = await server.admin();
+  answer = () => (asked === 1 ? new Response("{}", { status: 503 }) : JSON.stringify(CAT));
+  const refused = await send(admin, "post", "/api/receipts", payload());
+  assert.equal(refused.status, 422);
+  assert.equal(refused.asked, 2);
+});
+
+test("when the check cannot run, the receipt is kept", async () => {
+  const admin = await server.admin();
+  const outages = [
+    () => new Response("{}", { status: 503 }),
+    () => {
+      throw new TypeError("fetch failed");
+    },
+    () => "no json",
+    () => "{}"
+  ];
+  for (const outage of outages) {
+    answer = outage;
+    const kept = await send(admin, "post", "/api/receipts", payload());
+    assert.equal(kept.status, 201);
+    assert.equal(kept.asked, 2, "both models were tried first");
+  }
+
+  // An account with no key has nothing to ask with.
+  answer = CAT;
+  const keyless = await send(await server.signUp(), "post", "/api/receipts", payload());
+  assert.equal(keyless.status, 201);
+  assert.equal(keyless.asked, 0);
+});
