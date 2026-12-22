@@ -101,8 +101,42 @@ test("parse: a photo that is not a receipt, and a receipt nothing can be read fr
   const faded = await admin.post("/api/gemini/parse", photo);
   assert.equal(faded.status, 422);
   assert.equal(faded.body.code, "unreadable_receipt");
+});
 
+test("parse: a busy model gives way to the other one, and a dead end is reported", async () => {
+  const admin = await server.admin();
+  const model = (call) => /models\/([^:]+):/.exec(call.url)[1];
+  const failure = (status, message) => new Response(JSON.stringify({ error: { message } }), { status });
 
+  let before = seen.length;
+  replies.push(failure(503, "busy"), costco([printed("MILK", "4.00")], "5.00"));
+  assert.equal((await admin.post("/api/gemini/parse", photo)).body.check.status, "balanced");
+  assert.deepEqual(seen.slice(before).map(model), ["gemini-3.5-flash-lite", "gemini-3.5-flash"]);
+
+  // A key that cannot use the other model goes on with its own.
+  before = seen.length;
+  replies.push(failure(503, "busy"), failure(404, "no such model"), costco([printed("MILK", "4.00")], "5.00"));
+  assert.equal((await admin.post("/api/gemini/parse", photo)).status, 200);
+  assert.deepEqual(seen.slice(before).map(model), ["gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-3.5-flash-lite"]);
+
+  replies.push(failure(429, "quota"), failure(429, "quota"), failure(429, "quota"));
+  const quota = await admin.post("/api/gemini/parse", photo);
+  assert.equal(quota.status, 502);
+  assert.match(quota.body.error, /429 - quota/);
+
+  before = seen.length;
+  replies.push(failure(400, "bad image"));
+  assert.equal((await admin.post("/api/gemini/parse", photo)).status, 400);
+  assert.equal(seen.length, before + 1, "a refusal is not worth repeating");
+
+  replies.push("this is not json", "nor this", "nor this");
+  assert.equal((await admin.post("/api/gemini/parse", photo)).status, 502);
+
+  const stuck = () => {
+    throw Object.assign(new Error("timed out"), { name: "TimeoutError" });
+  };
+  replies.push(stuck, stuck, stuck);
+  assert.equal((await admin.post("/api/gemini/parse", photo)).status, 504);
 });
 
 test("a saved key that can no longer be decrypted asks to be re-entered", async () => {
