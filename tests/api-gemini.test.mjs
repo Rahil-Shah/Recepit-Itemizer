@@ -86,6 +86,21 @@ test("parse: one that does not add up is read again, and the misreading is not w
   assert.equal(parsed.body.check.reads, 2);
   assert.equal(parsed.body.items[1].price, 5);
   assert.match(seen[before + 1].body.contents[0].parts[0].text, /does not add up/);
+});
+
+test("parse: a photo that is not a receipt, and a receipt nothing can be read from", async () => {
+  const admin = await server.admin();
+  replies.push(JSON.stringify({ isReceipt: false, documentType: "a cat", storeName: null, rows: [], taxes: [] }));
+  const cat = await admin.post("/api/gemini/parse", photo);
+  assert.equal(cat.status, 422);
+  assert.equal(cat.body.code, "not_a_receipt");
+  assert.equal(cat.body.photoPass, undefined);
+
+  const blank = JSON.stringify({ isReceipt: true, documentType: "store receipt", rows: [], taxes: [] });
+  replies.push(blank, blank, blank);
+  const faded = await admin.post("/api/gemini/parse", photo);
+  assert.equal(faded.status, 422);
+  assert.equal(faded.body.code, "unreadable_receipt");
 
 
 });
