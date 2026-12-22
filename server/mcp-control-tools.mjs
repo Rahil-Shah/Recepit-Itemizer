@@ -25,6 +25,7 @@ import { parseExportPeriod } from "./education-export.mjs";
 import { codeKey, labelKey, storeKey } from "./label-key.mjs";
 import { normalizeStoredItemCode } from "./identification.mjs";
 import { MAX_IMAGE_CHARS, parseImageDataUrl } from "./photos.mjs";
+import { mayKeepPhoto, NOT_A_RECEIPT_MESSAGE } from "./receipt-photo.mjs";
 import { summarizeSpending } from "./spending-summary.mjs";
 import {
   ToolError,
@@ -165,6 +166,7 @@ const RECEIPTS = [
       if (args.photo_data_url === undefined) throw new ToolError("photo_data_url is required (null takes the photo off).");
       const value = photoArg(args.photo_data_url, "photo_data_url");
       const photo = value ? parseImageDataUrl(value) : null;
+      if (!(await mayKeepPhoto(ctx.prisma, { userId: ctx.userId, photo }))) throw new ToolError(NOT_A_RECEIPT_MESSAGE);
       const { count } = await ctx.prisma.receipt.updateMany({
         where: { id: id(args.receipt_id, "receipt_id"), userId: ctx.userId },
         data: { imageData: photo?.data ?? null, imageMimeType: photo?.mimeType ?? null }
