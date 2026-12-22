@@ -50,7 +50,7 @@ export const ROUTES = [
   ["get", "/gemini-config", "Model and whether a Gemini key is available", { auth: "user", tag: "Gemini" }],
   ["put", "/gemini-key", "Save a personal Gemini key (stored encrypted, never returned)", { auth: "user", tag: "Gemini" }],
   ["delete", "/gemini-key", "Remove the personal Gemini key", { auth: "user", tag: "Gemini" }],
-  ["post", "/gemini/parse", "Read a receipt photo into items, prices and totals", { auth: "user", tag: "Gemini" }],
+  ["post", "/gemini/parse", "Read a receipt photo into items checked against its printed total", { auth: "user", tag: "Gemini", body: "ParseReceipt", response: "ParsedReceipt", unprocessable: "The photo is not a receipt (code not_a_receipt), or nothing on it could be read (code unreadable_receipt)" }],
   ["post", "/items/identify", "Name abbreviated receipt lines", { auth: "user", tag: "Gemini" }],
   ["post", "/budget/categorize", "Sort a month's receipts and transactions into budget categories", { auth: "user", tag: "Gemini" }],
 
@@ -170,6 +170,49 @@ const SCHEMAS = {
       },
       imageDataUrl: { type: ["string", "null"], description: "A base64 JPEG/PNG/WebP data URL. Refused when it does not show a receipt." },
       photoPass: { type: ["string", "null"], description: "From /gemini/parse. Without it the photo is checked before it is saved, which takes a few seconds." }
+    }
+  },
+  ParseReceipt: {
+    type: "object",
+    required: ["imageBase64", "mimeType"],
+    properties: {
+      imageBase64: { type: "string" },
+      mimeType: { type: "string", enum: ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"] },
+      model: { type: "string", description: "Defaults to the model in /gemini-config" }
+    }
+  },
+  ParsedReceipt: {
+    type: "object",
+    properties: {
+      storeName: { type: ["string", "null"] },
+      subtotal: { type: ["number", "null"] },
+      tax: { type: "number" },
+      total: { type: ["number", "null"] },
+      items: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            name: { type: "string" },
+            itemCode: { type: ["string", "null"] },
+            price: { type: "number", description: "As printed. Negative for money off the whole order." },
+            discount: { type: "number", description: "Taken off the price to give what was paid. 0 when a printed saving was already in the price." },
+            lowConfidence: { type: "boolean" }
+          }
+        }
+      },
+      check: {
+        type: "object",
+        description: "Whether the items and tax come to the total printed on the receipt",
+        properties: {
+          status: { type: "string", enum: ["balanced", "mismatch", "unverified", "total-only"] },
+          printedTotal: { type: ["number", "null"] },
+          itemsTotal: { type: "number" },
+          difference: { type: "number", description: "itemsTotal less printedTotal" },
+          reads: { type: "integer", description: "How many times the photo was read" }
+        }
+      },
+      photoPass: { type: "string", description: "Send with the photo to /receipts within a day to save it without another check" }
     }
   },
   CreateShare: {
