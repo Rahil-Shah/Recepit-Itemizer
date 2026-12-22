@@ -58,6 +58,36 @@ namespace ReceiptRing.Services {
   // offering, so the user goes and looks at the receipt instead of the button.
   export const MAX_PARSE_RETRIES = 4;
 
+  /** The server's code for a photo that shows no receipt, on a read or a save. */
+  export const NOT_A_RECEIPT = "not_a_receipt";
+
+  /** A photo read into items, as POST /api/gemini/parse answers. */
+  export interface ParsedReceipt {
+    storeName?: string | null;
+    subtotal?: number | null;
+    tax?: number | null;
+    total?: number | null;
+    items?: ParsedReceiptItem[];
+    check?: {
+      // Whether the items and tax come to the total printed on the receipt.
+      status: "balanced" | "mismatch" | "unverified" | "total-only";
+      printedTotal: number | null;
+      difference: number;
+    };
+    // Sent back with the save, to show this photo has been seen to be a receipt.
+    photoPass?: string;
+  }
+
+  export interface ParsedReceiptItem {
+    name?: string;
+    itemCode?: string | null;
+    // As printed. Negative for money off the whole order.
+    price?: number;
+    // Taken off the price to give what was paid.
+    discount?: number;
+    lowConfidence?: boolean;
+  }
+
   export interface GeminiConfig {
     model: string;
     hasServerKey: boolean;
@@ -133,7 +163,7 @@ namespace ReceiptRing.Services {
      * responding, so the body here is already the receipt object (storeName,
      * items, ...) -- not the raw Gemini candidates/content/parts envelope.
      */
-    async parseReceiptImage(image: UploadImage, model: string): Promise<any> {
+    async parseReceiptImage(image: UploadImage, model: string): Promise<ParsedReceipt> {
       const proxyResponse = await fetch("/api/gemini/parse", {
         method: "POST",
         credentials: "same-origin",
@@ -143,7 +173,7 @@ namespace ReceiptRing.Services {
       if (!proxyResponse.ok) {
         throw await this.failure(proxyResponse);
       }
-      return proxyResponse.json();
+      return (await proxyResponse.json()) as ParsedReceipt;
     }
 
     /**
