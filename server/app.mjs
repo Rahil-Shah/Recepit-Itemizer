@@ -660,6 +660,10 @@ export function createApp({ prisma, plaid }) {
     const image = body.imageDataUrl ? parseImageDataUrl(body.imageDataUrl) : null;
 
     try {
+      if (!(await mayKeepPhoto(prisma, { userId: req.userId, photo: image, pass: body.photoPass }))) {
+        return res.status(422).json({ error: NOT_A_RECEIPT_MESSAGE, code: NOT_A_RECEIPT_CODE });
+      }
+
       const result = await prisma.$transaction(async (tx) => {
         // Scoped to the caller, so one user can't overwrite another's receipt.
         const existing = await tx.receipt.findFirst({
