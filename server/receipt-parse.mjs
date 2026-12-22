@@ -26,3 +26,20 @@ const MAX_IMAGE_BASE64_LENGTH = 8 * 1024 * 1024;
 // The longest receipts come to about 5,000 tokens. A model stuck repeating a
 // line would otherwise go on until it timed out.
 const MAX_OUTPUT_TOKENS = 16_384;
+
+/** A model call that gave nothing usable. `retryable` when another try might. */
+export class ModelCallError extends Error {
+  /**
+   * @param {string} message
+   * @param {{ status: number, retryable: boolean }} details `status` is what this API should answer with.
+   */
+  constructor(message, { status, retryable }) {
+    super(message);
+    this.name = "ModelCallError";
+    this.status = status;
+    this.retryable = retryable;
+  }
+}
+
+/** @param {number} status */
+const isTransient = (status) => status === 408 || status === 429 || status >= 500;
