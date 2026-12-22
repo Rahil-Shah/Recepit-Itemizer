@@ -46,6 +46,9 @@ namespace ReceiptRing.Services {
     // The receipt photo as a base64 data URL, kept with the saved receipt.
     // Null when the receipt was typed or pasted rather than photographed.
     imageDataUrl: string | null;
+    // What reading that photo handed back (ParsedReceipt.photoPass). Without
+    // one the server looks at the photo itself before keeping it.
+    photoPass?: string | null;
   }
 
   export interface SavedReceiptLineAssignment {
