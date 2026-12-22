@@ -101,3 +101,51 @@ export function askGemini({ apiKey, model, mimeType, data }) {
     }
   };
 }
+
+/**
+ * @param {import("express").Express} app
+ * @param {import("express").RequestHandler} requireAuth
+ * @param {any} prisma
+ */
+export function registerReceiptParse(app, requireAuth, prisma) {
+  app.post("/api/gemini/parse", requireAuth, async (/** @type {any} */ req, res) => {
+    const apiKey = await resolveApiKeyOrRespond(prisma, req, res);
+    if (!apiKey) return;
+
+    const imageBase64 = typeof req.body?.imageBase64 === "string" ? req.body.imageBase64 : "";
+    const mimeType = typeof req.body?.mimeType === "string" ? req.body.mimeType : "";
+    const model = String(req.body?.model || serverGeminiModel());
+
+    if (!imageBase64 || !mimeType) {
+      return res.status(400).json({ error: "imageBase64 and mimeType are required." });
+    }
+    if (!ALLOWED_MIME_TYPES.has(mimeType)) {
+      return res.status(400).json({ error: "Unsupported image type." });
+    }
+    if (imageBase64.length > MAX_IMAGE_BASE64_LENGTH) {
+      return res.status(413).json({ error: "That image is too large. Try a smaller photo." });
+    }
+    if (!isValidModelName(model)) {
+      return res.status(400).json({ error: "Invalid model name." });
+    }
+
+    try {
+      const receipt = await readReceipt(askGemini({ apiKey, model, mimeType, data: imageBase64 }));
+      // The photo has now been seen to be a receipt, so saving it needs no
+      // second look (see server/receipt-photo.mjs).
+      res.json({ ...receipt, photoPass: issuePhotoPass(req.userId) });
+    } catch (error) {
+      if (error instanceof NotAReceiptError) {
+        return res.status(422).json({ error: error.message, code: NOT_A_RECEIPT_CODE });
+      }
+      if (error instanceof UnreadableReceiptError) {
+        return res.status(422).json({ error: error.message, code: "unreadable_receipt" });
+      }
+      if (error instanceof ModelCallError) {
+        return res.status(error.status).json({ error: error.message });
+      }
+      console.error("Reading a receipt failed:", error);
+      res.status(500).json({ error: "Could not read this receipt." });
+    }
+  });
+}
