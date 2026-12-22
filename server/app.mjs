@@ -10,6 +10,7 @@ import cookieParser from "cookie-parser";
 import { createAuth } from "./auth.mjs";
 import { createBank } from "./bank.mjs";
 import { registerGemini } from "./gemini.mjs";
+import { registerReceiptParse } from "./receipt-parse.mjs";
 import { registerItemIdentity } from "./item-identity.mjs";
 import { identificationFields, normalizeStoredItemCode } from "./identification.mjs";
 import { createRateLimiter, createSingleFlight } from "./rate-limit.mjs";
@@ -286,6 +287,8 @@ export function createApp({ prisma, plaid }) {
   // Gemini config + image-parsing proxy. Keys (shared or per-user) stay
   // server-side and are never returned to the browser (see server/gemini.mjs).
   registerGemini(app, requireAuth, prisma);
+  // Reads a receipt photo into items that add up to its total.
+  registerReceiptParse(app, requireAuth, prisma);
 
   // Expands abbreviated receipt lines into real product names. Only the lines
   // the browser could not resolve for free get this far (see
