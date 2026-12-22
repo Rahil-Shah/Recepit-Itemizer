@@ -47,3 +47,24 @@ test("a pass is good for one account, for a day, and cannot be made up", () => {
     assert.equal(isPhotoPassValid(junk, "user-1", 2_000), false);
   }
 });
+
+test("saving a receipt: a photo of something else is refused, and nothing is stored", async () => {
+  const admin = await server.admin();
+  answer = CAT;
+  const refused = await send(admin, "post", "/api/receipts", payload());
+  assert.equal(refused.status, 422);
+  assert.equal(refused.body.code, "not_a_receipt");
+  assert.match(refused.body.error, /doesn't look like a receipt/);
+  assert.equal(refused.asked, 1);
+  assert.equal(await server.prisma.receipt.count({ where: { userId: admin.user.id } }), 0);
+
+  // The same lines with no photo are fine, and cost no call.
+  const typed = await send(admin, "post", "/api/receipts", payload({ imageDataUrl: null }));
+  assert.equal(typed.status, 201);
+  assert.equal(typed.asked, 0);
+
+  answer = RECEIPT;
+  const saved = await send(admin, "post", "/api/receipts", payload());
+  assert.equal(saved.status, 201);
+  assert.equal(saved.asked, 1);
+});
