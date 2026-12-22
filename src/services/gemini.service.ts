@@ -10,7 +10,9 @@ namespace ReceiptRing.Services {
   export class ReceiptParseError extends Error {
     constructor(
       message: string,
-      readonly status: number
+      readonly status: number,
+      /** The server's name for the reason, when it gave one: "not_a_receipt". */
+      readonly code: string | null = null
     ) {
       super(message);
       this.name = "ReceiptParseError";
@@ -139,10 +141,7 @@ namespace ReceiptRing.Services {
         body: JSON.stringify({ model, mimeType: image.mimeType, imageBase64: image.base64 })
       });
       if (!proxyResponse.ok) {
-        throw new ReceiptParseError(
-          await this.describeFailure(proxyResponse),
-          proxyResponse.status
-        );
+        throw await this.failure(proxyResponse);
       }
       return proxyResponse.json();
     }
@@ -155,11 +154,11 @@ namespace ReceiptRing.Services {
      * next to a status code, which on an HTML error page meant a wall of
      * markup where the explanation should be.
      */
-    private async describeFailure(response: Response): Promise<string> {
+    private async failure(response: Response): Promise<ReceiptParseError> {
       const body = await response.text();
       try {
-        const parsed = JSON.parse(body) as { error?: string };
-        if (parsed?.error) return parsed.error;
+        const parsed = JSON.parse(body) as { error?: string; code?: string };
+        if (parsed?.error) return new ReceiptParseError(parsed.error, response.status, parsed.code ?? null);
       } catch {
         // Not JSON -- fall through to the generic wording rather than showing
         // whatever the proxy or gateway happened to return.
@@ -168,9 +167,9 @@ namespace ReceiptRing.Services {
       // hosted function's request cap), not from the app: the photo could not
       // be shrunk in this browser and the original was past the limit.
       if (response.status === 413) {
-        return "That photo is too large to upload. Try a smaller or lower-resolution photo.";
+        return new ReceiptParseError("That photo is too large to upload. Try a smaller or lower-resolution photo.", 413);
       }
-      return `Could not read this receipt (error ${response.status}).`;
+      return new ReceiptParseError(`Could not read this receipt (error ${response.status}).`, response.status);
     }
   }
 }
