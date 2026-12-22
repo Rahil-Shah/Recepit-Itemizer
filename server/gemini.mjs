@@ -25,13 +25,6 @@ const DEFAULT_MODEL = "gemini-3.5-flash-lite";
 // The model a receipt is read with when the usual one is busy, or has misread
 // it twice (see server/receipt-reader.mjs).
 const DEFAULT_ESCALATION_MODEL = "gemini-3.5-flash";
-
-// Formats Gemini accepts for inline image data. An open /^image\// test let
-// "image/" plus arbitrary trailing text through to Google verbatim.
-const ALLOWED_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"]);
-// Roughly 8 MB of base64, comfortably inside the route's 16 MB body cap. The
-// body limit alone let a caller park a 16 MB buffer per in-flight request.
-const MAX_IMAGE_BASE64_LENGTH = 8 * 1024 * 1024;
 // Without a deadline, a hung upstream connection pinned a socket and its
 // buffer indefinitely.
 const UPSTREAM_TIMEOUT_MS = 90_000;
@@ -353,7 +346,6 @@ export function parseJsonFromReply(text) {
 }
 
 export function registerGemini(app, requireAuth, prisma) {
-
   // Non-secret config for the browser: the model, whether a shared key is
   // available to *this* account, and whether it has saved a personal key that
   // can still be read. The key values themselves are deliberately never
@@ -409,57 +401,6 @@ export function registerGemini(app, requireAuth, prisma) {
     } catch (error) {
       console.error("Failed to clear Gemini key:", error);
       res.status(500).json({ error: "Could not clear the key." });
-    }
-  });
-
-  // Proxy a single receipt image to Gemini using the resolved server-held key.
-  app.post("/api/gemini/parse", requireAuth, async (req, res) => {
-    const apiKey = await resolveApiKeyOrRespond(prisma, req, res);
-    if (!apiKey) return;
-
-    const imageBase64 = typeof req.body?.imageBase64 === "string" ? req.body.imageBase64 : "";
-    const mimeType = typeof req.body?.mimeType === "string" ? req.body.mimeType : "";
-    const model = String(req.body?.model || serverGeminiModel());
-
-    if (!imageBase64 || !mimeType) {
-      return res.status(400).json({ error: "imageBase64 and mimeType are required." });
-    }
-    if (!ALLOWED_MIME_TYPES.has(mimeType)) {
-      return res.status(400).json({ error: "Unsupported image type." });
-    }
-    if (imageBase64.length > MAX_IMAGE_BASE64_LENGTH) {
-      return res.status(413).json({ error: "That image is too large. Try a smaller photo." });
-    }
-    if (!MODEL_RE.test(model)) {
-      return res.status(400).json({ error: "Invalid model name." });
-    }
-
-    try {
-      console.log("Sending request to Gemini...");
-      const upstream = await callGemini({
-        apiKey,
-        model,
-        parts: [{ text: PROMPT_TEXT }, { inlineData: { mimeType, data: imageBase64 } }]
-      });
-
-      if (!upstream.ok) {
-        console.error("Gemini upstream error:", upstream.status, upstream.text.slice(0, 300));
-        return res.status(upstream.status === 400 ? 400 : 502).json({
-          error: `Receipt parsing failed: ${describeUpstreamError(upstream)}`
-        });
-      }
-
-      console.log("Parsing and validating receipt data...");
-      const parsed = JSON.parse(extractResponseText(upstream.text));
-      const validated = validateAndReconcileReceipt(parsed);
-      console.log("Receipt validation complete");
-      res.type("application/json").json(validated);
-    } catch (error) {
-      console.error("Gemini proxy failed:", error);
-      if (error?.name === "TimeoutError" || error?.name === "AbortError") {
-        return res.status(504).json({ error: "The receipt parser took too long. Try again." });
-      }
-      res.status(502).json({ error: `Could not reach the receipt parser: ${error?.message}` });
     }
   });
 }
