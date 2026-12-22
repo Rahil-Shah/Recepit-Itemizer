@@ -100,14 +100,15 @@ namespace ReceiptRing.Services {
         .join(" ");
     }
 
-    private parseAmount(value: string): number {
+    private parseAmount(value: string, trailingMinus?: string): number {
       const compactValue = value.replace(/[$\s]/g, "");
       const normalizedValue =
         compactValue.includes(".") || !compactValue.includes(",")
           ? compactValue.replace(/,/g, "")
           : compactValue.replace(",", ".");
 
-      return Number(normalizedValue);
+      const amount = Number(normalizedValue);
+      return trailingMinus ? -Math.abs(amount) : amount;
     }
   }
 }
