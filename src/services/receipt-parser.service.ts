@@ -70,8 +70,9 @@ namespace ReceiptRing.Services {
         .trim();
       // A code printed on the item's own line describes it more directly than
       // one on the line above, so an inline code wins.
-      const itemCode = this.extractItemCode(withoutMarks) ?? pendingCode;
-      const label = withoutMarks.replace(this.itemCodePattern, "").trim();
+      const isReference = this.codeReference.test(withoutMarks);
+      const itemCode = isReference ? undefined : this.extractItemCode(withoutMarks) ?? pendingCode;
+      const label = isReference ? withoutMarks : withoutMarks.replace(this.itemCodePattern, "").trim();
 
       if (!label || this.ignoredLabel.test(label) || !Number.isFinite(amount) || amount === 0) {
         return null;
