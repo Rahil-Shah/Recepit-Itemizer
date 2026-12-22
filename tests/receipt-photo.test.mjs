@@ -68,3 +68,21 @@ test("saving a receipt: a photo of something else is refused, and nothing is sto
   assert.equal(saved.status, 201);
   assert.equal(saved.asked, 1);
 });
+
+test("editing one: the photo it has is kept when the new one is refused", async () => {
+  const admin = await server.admin();
+  answer = RECEIPT;
+  const { body: receipt } = await send(admin, "post", "/api/receipts", payload());
+  const before = await server.prisma.receipt.findUnique({ where: { id: receipt.id } });
+
+  answer = CAT;
+  const refused = await send(admin, "put", `/api/receipts/${receipt.id}`, payload({ storeName: "Changed", imageDataUrl: "data:image/png;base64,AAAA" }));
+  assert.equal(refused.status, 422);
+  const after = await server.prisma.receipt.findUnique({ where: { id: receipt.id } });
+  assert.equal(after.imageData, before.imageData);
+  assert.equal(after.storeName, "Store");
+
+  const edited = await send(admin, "put", `/api/receipts/${receipt.id}`, payload({ storeName: "Changed", imageDataUrl: null }));
+  assert.equal(edited.status, 200);
+  assert.equal(edited.asked, 0);
+});
