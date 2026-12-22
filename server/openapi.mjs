@@ -168,7 +168,8 @@ const SCHEMAS = {
           }
         }
       },
-      imageDataUrl: { type: ["string", "null"], description: "A base64 JPEG/PNG/WebP data URL" }
+      imageDataUrl: { type: ["string", "null"], description: "A base64 JPEG/PNG/WebP data URL. Refused when it does not show a receipt." },
+      photoPass: { type: ["string", "null"], description: "From /gemini/parse. Without it the photo is checked before it is saved, which takes a few seconds." }
     }
   },
   CreateShare: {
