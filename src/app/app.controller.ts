@@ -1577,6 +1577,11 @@ namespace ReceiptRing.App {
         this.setSaveStatus("Add receipt lines before saving.", true);
         return;
       }
+      // The lines on screen are not this photo's until it has been read.
+      if (this.isParsing) {
+        this.setSaveStatus("Wait for the photo to finish reading, then save.", true);
+        return;
+      }
 
       UI.setBusy(this.elements.saveReceiptButton, true);
       this.setSaveStatus("Saving...");
