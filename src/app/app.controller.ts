@@ -437,23 +437,28 @@ namespace ReceiptRing.App {
       }
     }
 
-    private clearImage(): void {
+    /** Takes the photo away and leaves the lines alone. */
+    private dropPhoto(): void {
       this.imagePreviewService.clear(
         this.elements.receiptImage,
         this.elements.receiptPreview,
         this.elements.receiptPreviewWrap
       );
-      this.receiptLines = [];
-      this.assignments = [];
-      this.lineModes.clear();
-      this.identifications.clear();
-      this.lineSelectionService.clear();
       this.receiptImage = null;
       // Removing the photo has to drop the retry with it. Otherwise "Try
       // again" would re-upload an image the user had deliberately taken away,
       // which is the app overruling them about their own receipt.
       this.failedParseFile = null;
       this.resetRetryBackoff();
+    }
+
+    private clearImage(): void {
+      this.dropPhoto();
+      this.receiptLines = [];
+      this.assignments = [];
+      this.lineModes.clear();
+      this.identifications.clear();
+      this.lineSelectionService.clear();
       this.hideOcrStatus();
       // The lines are gone, so there is nothing left to save back to the
       // receipt that was open.
