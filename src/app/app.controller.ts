@@ -998,7 +998,10 @@ namespace ReceiptRing.App {
           const itemCode = typeof item.itemCode === "string" ? item.itemCode.trim() : "";
           const price = typeof item.price === "number" ? item.price : Number(item.price) || 0;
           const discount = typeof item.discount === "number" ? item.discount : Number(item.discount) || 0;
-          const finalAmount = Math.max(0, price - discount);
+          // Money off the whole order is a line of its own, below zero. An
+          // item's discount can bring it down to nothing, never past it.
+          const finalAmount = price < 0 ? price : Math.max(0, price - discount);
+          const printedAmount = `${finalAmount < 0 ? "-" : ""}$${Math.abs(finalAmount).toFixed(2)}`;
           const lowConfidence = !!item.lowConfidence;
 
           let itemLabel = label;
