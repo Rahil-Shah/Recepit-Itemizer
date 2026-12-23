@@ -99,6 +99,8 @@ namespace ReceiptRing.App {
     // promise is what's held here: a save that lands first waits for it instead
     // of storing the receipt without its image.
     private receiptImage: Promise<string | null> | null = null;
+    // What reading that photo handed back, sent along when it is saved.
+    private photoPass: string | null = null;
     // The saved receipt the workspace was opened from, while it is being
     // edited. Saving then updates that receipt instead of filing a new one.
     private editingReceipt: Services.SavedReceiptSummary | null = null;
@@ -448,6 +450,7 @@ namespace ReceiptRing.App {
         this.elements.receiptPreviewWrap
       );
       this.receiptImage = null;
+      this.photoPass = null;
       // Removing the photo has to drop the retry with it. Otherwise "Try
       // again" would re-upload an image the user had deliberately taken away,
       // which is the app overruling them about their own receipt.
@@ -950,6 +953,7 @@ namespace ReceiptRing.App {
         const image = await this.receiptImageService.toParseImage(file);
         const result = await this.geminiService.parseReceiptImage(image, model);
         this.applyParsedReceiptJson(result);
+        this.photoPass = result.photoPass ?? null;
 
         this.failedParseFile = null;
         this.resetRetryBackoff();
@@ -1404,6 +1408,7 @@ namespace ReceiptRing.App {
       // Start shrinking the photo now so it is ready by the time the parse
       // finishes and the receipt can be saved with it.
       this.receiptImage = this.receiptImageService.toStorableDataUrl(file);
+      this.photoPass = null;
       void this.extractAndItemizeReceipt(file);
     }
 
@@ -1638,7 +1643,8 @@ namespace ReceiptRing.App {
           mode: assignment.mode,
           value: assignment.value
         })),
-        imageDataUrl
+        imageDataUrl,
+        photoPass: imageDataUrl ? this.photoPass : null
       };
     }
 
