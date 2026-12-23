@@ -961,6 +961,13 @@ namespace ReceiptRing.App {
         window.setTimeout(() => this.hideOcrStatus(), 1600);
       } catch (error) {
         console.error("Gemini receipt parsing failed:", error);
+        if (error instanceof Services.ReceiptParseError && error.code === Services.NOT_A_RECEIPT) {
+          // Not kept, so it cannot be saved by pressing the button next to it.
+          // Lines already on screen came from somewhere else and stay.
+          this.dropPhoto();
+          this.setOcrStatus(`${error.message} It wasn't added. Choose a photo that shows the receipt.`);
+          return;
+        }
         const message = error instanceof Error ? error.message : "Could not extract text from this receipt.";
         // Only hold the photo when another attempt could plausibly work. A
         // rejected image type or a missing key will fail identically forever,
