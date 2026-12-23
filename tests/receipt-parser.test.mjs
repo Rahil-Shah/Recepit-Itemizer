@@ -51,6 +51,13 @@ test("a minus printed after the amount counts, and a bare discount comes off the
   assert.deepEqual(items.map((item) => [item.label, item.amount]), [["Alani W Brew", 16.59], ["Bananas", 1.49], ["10% Off Storewide", -2.9]]);
 });
 
+test("reads back the list the app writes out for a photo", () => {
+  const parser = makeParser();
+  const text = "Store: Target\n\nItems:\n- Alani (was $22.59, -$6.00 discount): $16.59\n- Storewide: -$2.90\n\nSubtotal: $13.69\nTax: $1.00\nTotal: $14.69";
+  assert.deepEqual(parser.parse(text).map((item) => [item.label, item.amount]), [["Alani (was $22.59, -$6.00 Discount)", 16.59], ["Storewide", -2.9]]);
+  assert.equal(parser.parsePrintedTotal(text), 14.69);
+});
+
 test("drops lines without an amount or with a zero amount", () => {
   const parser = makeParser();
   const items = parser.parse("Store 123 Main St\nFreebie 0.00\nBread 2.50");
