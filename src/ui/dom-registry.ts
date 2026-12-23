@@ -44,6 +44,7 @@ namespace ReceiptRing.UI {
     cancelEditButton: HTMLButtonElement;
     itemCount: HTMLElement;
     receiptTotal: HTMLElement;
+    receiptTotalCheck: HTMLElement;
     tabButtons: HTMLButtonElement[];
     receiptsView: HTMLElement;
     historyView: HTMLElement;
@@ -222,6 +223,7 @@ namespace ReceiptRing.UI {
         cancelEditButton: this.getElement("#cancelEditButton", HTMLButtonElement),
         itemCount: this.getElement("#itemCount", HTMLElement),
         receiptTotal: this.getElement("#receiptTotal", HTMLElement),
+        receiptTotalCheck: this.getElement("#receiptTotalCheck", HTMLElement),
         tabButtons: Array.from(document.querySelectorAll(".tab-button")).filter(
           (element): element is HTMLButtonElement => element instanceof HTMLButtonElement
         ),
