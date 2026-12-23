@@ -1006,11 +1006,10 @@ namespace ReceiptRing.App {
 
           let itemLabel = label;
           if (discount > 0.01) {
-            itemLabel += ` (was $${price.toFixed(2)}, ${discount > 0 ? "-" : ""}$${Math.abs(discount).toFixed(2)} discount)`;
-            formattedText += `- ${itemLabel}: $${finalAmount.toFixed(2)}${lowConfidence ? " (low confidence)" : ""}\n`;
-          } else {
-            formattedText += `- ${label}: $${finalAmount.toFixed(2)}${lowConfidence ? " (low confidence)" : ""}\n`;
+            itemLabel += ` (was $${price.toFixed(2)}, -$${discount.toFixed(2)} discount)`;
           }
+          // Written so that "Itemize" reads back the same lines: the amount last.
+          formattedText += `- ${itemLabel}: ${printedAmount}\n`;
 
           const categorization = this.categorizationService.categorize(label);
 
