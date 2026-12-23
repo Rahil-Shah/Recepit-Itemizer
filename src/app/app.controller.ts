@@ -1608,6 +1608,12 @@ namespace ReceiptRing.App {
           this.savedSnapshot = snapshot;
         }
       } catch (error) {
+        if (error instanceof Services.ReceiptSaveError && error.code === Services.NOT_A_RECEIPT) {
+          this.dropPhoto();
+          this.hideOcrStatus();
+          this.setSaveStatus("That photo doesn't look like a receipt, so it was removed. Save again to keep the receipt without it.", true);
+          return;
+        }
         const message = error instanceof Error ? error.message : "Could not save receipt.";
         this.setSaveStatus(message, true);
       } finally {
