@@ -980,7 +980,7 @@ namespace ReceiptRing.App {
      * flow, so both end up building identical receipt lines from identical
      * input.
      */
-    private applyParsedReceiptJson(result: any): void {
+    private applyParsedReceiptJson(result: Services.ParsedReceipt): void {
       const storeName = result.storeName || "";
       const subtotal = typeof result.subtotal === "number" ? result.subtotal : null;
       const tax = typeof result.tax === "number" ? result.tax : null;
@@ -993,7 +993,7 @@ namespace ReceiptRing.App {
       const purchaseItems: Domain.PurchaseItem[] = [];
 
       if (Array.isArray(result.items)) {
-        result.items.forEach((item: any) => {
+        result.items.forEach((item) => {
           const label = this.toTitleCase(item.name || "Unknown Item");
           const itemCode = typeof item.itemCode === "string" ? item.itemCode.trim() : "";
           const price = typeof item.price === "number" ? item.price : Number(item.price) || 0;
