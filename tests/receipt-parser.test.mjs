@@ -58,6 +58,12 @@ test("reads back the list the app writes out for a photo", () => {
   assert.equal(parser.parsePrintedTotal(text), 14.69);
 });
 
+test("finds the printed total, and only that", () => {
+  const parser = makeParser();
+  assert.equal(parser.parsePrintedTotal("Milk 4.00\nSubtotal 4.00\nTOTAL $1,204.34\nTotal savings"), 1204.34);
+  assert.equal(parser.parsePrintedTotal("Milk 4.00\nSubtotal 4.00"), null);
+});
+
 test("drops lines without an amount or with a zero amount", () => {
   const parser = makeParser();
   const items = parser.parse("Store 123 Main St\nFreebie 0.00\nBread 2.50");
