@@ -45,6 +45,12 @@ test("handles thousands separators and negative amounts", () => {
   assert.equal(items[1].amount, -5);
 });
 
+test("a minus printed after the amount counts, and a bare discount comes off the line above", () => {
+  const parser = makeParser();
+  const items = parser.parse("1937492 ALANI W BREW 22.59\n0000388735 / 1937492 6.00-E\nBANANAS 1.49\n10% off Storewide $2.90 -");
+  assert.deepEqual(items.map((item) => [item.label, item.amount]), [["Alani W Brew", 16.59], ["Bananas", 1.49], ["10% Off Storewide", -2.9]]);
+});
+
 test("drops lines without an amount or with a zero amount", () => {
   const parser = makeParser();
   const items = parser.parse("Store 123 Main St\nFreebie 0.00\nBread 2.50");
