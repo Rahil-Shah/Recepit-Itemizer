@@ -205,7 +205,10 @@ namespace ReceiptRing.App {
         this.elements.receiptImage.click();
       });
       this.elements.receiptImage.addEventListener("change", () => this.handleImageInput());
-      this.elements.clearImageButton.addEventListener("click", () => this.clearImage());
+      this.elements.clearImageButton.addEventListener("click", () => {
+        this.clearImage();
+        this.render();
+      });
       this.elements.retryParseButton.addEventListener("click", () => void this.retryParse());
       this.elements.parseButton.addEventListener("click", () => this.itemizeReceiptText());
       this.elements.clearButton.addEventListener("click", () => this.clearReceipt());
