@@ -2585,6 +2585,22 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
   color: var(--on-forest);
 }
 
+/* Whether the lines come to what the receipt prints as its total. */
+.total-check {
+  margin-top: 6px;
+  color: color-mix(in srgb, var(--on-forest) 82%, transparent);
+  font-size: 13px;
+}
+
+.total-check.is-off {
+  justify-self: start;
+  padding: 3px 10px;
+  border-radius: 12px;
+  background: var(--on-forest);
+  color: #8a2f08;
+  font-weight: 500;
+}
+
 .stat-label {
   color: var(--ink-3);
   font-size: 12.5px;
