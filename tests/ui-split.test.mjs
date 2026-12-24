@@ -234,8 +234,9 @@ test("a photo is read by Gemini into lines, and a failed read offers a retry", a
   assert.ok(!ui.$("#receiptPreviewWrap").classList.contains("hidden"));
   await answerCategoryPrompts(ui);
 
-  // Upstream trouble: the photo is kept and a retry is offered.
-  replies.push(new Response("{}", { status: 503 }));
+  // Upstream trouble that outlasts the server's own retries: the photo is kept
+  // and another go is offered.
+  replies.push(new Response("{}", { status: 503 }), new Response("{}", { status: 503 }), new Response("{}", { status: 503 }));
   ui.setFiles("#receiptImage", [ui.file("again.png", PNG_BYTES, "image/png")]);
   await ui.waitFor(() => !ui.$("#retryParseButton").classList.contains("hidden"), { message: "the retry button" });
   assert.match(ui.text("#ocrStatusText"), /second try/);
