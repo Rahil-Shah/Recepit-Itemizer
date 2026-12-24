@@ -986,8 +986,15 @@ namespace ReceiptRing.App {
 
         this.failedParseFile = null;
         this.resetRetryBackoff();
-        this.setOcrStatus(`Found ${this.receiptLines.length} lines via Gemini`);
-        window.setTimeout(() => this.hideOcrStatus(), 1600);
+        const status = result.check?.status;
+        if (status === "mismatch") {
+          this.setOcrStatus("These lines don't add up to the receipt's total, so one was probably misread. Check them against the photo.");
+        } else if (status === "total-only") {
+          this.setOcrStatus("This receipt shows a total but no items, so it was added as one line.");
+        } else {
+          this.setOcrStatus(`Found ${this.receiptLines.length} lines via Gemini`);
+          window.setTimeout(() => this.hideOcrStatus(), 1600);
+        }
       } catch (error) {
         console.error("Gemini receipt parsing failed:", error);
         if (error instanceof Services.ReceiptParseError && error.code === Services.NOT_A_RECEIPT) {
