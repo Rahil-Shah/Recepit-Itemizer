@@ -1,0 +1,466 @@
+[
+  {
+    "isReceipt": true,
+    "documentType": "store receipt",
+    "storeName": "Costco Wholesale",
+    "rows": [
+      {
+        "itemCode": "1146370",
+        "text": "GUERRERO",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "4.49 E",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": "2061020",
+        "text": "ARTESANO",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "5.59 E",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": "1160122",
+        "text": "HAMBRGR BUNS",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "3.69 E",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": "1957352",
+        "text": "SOUR CREMA",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "7.59 E",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": "2008181",
+        "text": "CHOMPS BBQ",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "18.99 E",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": "1284410",
+        "text": "CHOC CRSSNT",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "9.99 E",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": "47739",
+        "text": "DRUMSTICKS",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "8.29 E",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": "40532",
+        "text": "PHL CRM CHSE",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "9.39 E",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": "331222",
+        "text": "SOUR CREAM",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "5.49 E",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": "1305092",
+        "text": "BEEF PATTIES",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "24.99 E",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": "87745",
+        "text": "ROTISSERIE",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "4.99 A",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": "1532925",
+        "text": "CHOMPS STICK",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "18.99 E",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": "0000387931",
+        "text": "/ 1532925",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "5.00-E",
+        "kind": "discount",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": null,
+        "text": "2 WHOLE MILK",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "4.19 E",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": "2043927",
+        "text": "POPPI SUMMER",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "19.99 E",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": "1271446",
+        "text": "DIKOS ZERO",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "13.99 E",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": null,
+        "text": "2 WHOLE MILK",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "4.19 E",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": "1937492",
+        "text": "ALANI W BREW",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "22.59 E",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": "0000388735",
+        "text": "/ 1937492",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "6.00-E",
+        "kind": "discount",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": "1725352",
+        "text": "**KS ULTRA**",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "21.99 A",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": "7859",
+        "text": "SMKD SALMON",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "13.89 E",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": "47325",
+        "text": "GREEN GRAPES",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "6.89 E",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": "1059394",
+        "text": "ORG RED GRPS",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "6.79 E",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": "1347776",
+        "text": "KS WD FL HNY",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "12.99 E",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": "670943",
+        "text": "TURKEY/HAM",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "11.99 E",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": "749182",
+        "text": "CKN FRD RICE",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "13.99 E",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": "0000388377",
+        "text": "/ 749182",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "4.00-E",
+        "kind": "discount",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": "47325",
+        "text": "GREEN GRAPES",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "6.89 E",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": "637598",
+        "text": "KS CAGE FREE",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "3.39 E",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": "30569",
+        "text": "BANANAS",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "1.49 E",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": "1143205",
+        "text": "ORANGE CHKN",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "16.99 E",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": "0000389592",
+        "text": "/ 1143205",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "4.00-E",
+        "kind": "discount",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": "1143205",
+        "text": "ORANGE CHKN",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "16.99 E",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": "0000389592",
+        "text": "/ 1143205",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "4.00-E",
+        "kind": "discount",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": "451297",
+        "text": "TORT TILAPIA",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "15.99 E",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": "1312349",
+        "text": "PICKLE CHIPS",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "5.99 E",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": "749182",
+        "text": "CKN FRD RICE",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "13.99 E",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": "0000388377",
+        "text": "/ 749182",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "4.00-E",
+        "kind": "discount",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": "9211",
+        "text": "ORG YEL CNIO",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "5.99 E",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": "32051",
+        "text": "SHRIMP CKTL",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "17.47 E",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": "1474179",
+        "text": "VTY DANISH",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "11.99 E",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": "1365562",
+        "text": "ABF CKN CUBE",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "16.79 E",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": "18568",
+        "text": "CHKN TAQUITO",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "14.79 E",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": "18568",
+        "text": "CHKN TAQUITO",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "14.79 E",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": "18568",
+        "text": "CHKN TAQUITO",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "14.79 E",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      }
+    ],
+    "subtotal": "427.29",
+    "taxes": [
+      "2.46"
+    ],
+    "total": "429.75",
+    "tip": null,
+    "amountPaid": null
+  }
+]
