@@ -263,6 +263,50 @@ test("a photo is read by Gemini into lines, and a failed read offers a retry", a
   await ui.waitFor(() => /Camera/.test(ui.text("#ocrStatusText")), { message: "the camera fallback" });
 });
 
+test("the lines are checked against the receipt's own total, for as long as they are on screen", async () => {
+  const admin = await server.admin();
+  const ui = await openApp(server, { as: admin });
+  assert.ok(ui.$("#receiptTotalCheck").classList.contains("hidden"));
+
+  // One discount belongs to an item, one to the whole order.
+  replies.push(
+    reply("Target", [["ALANI", "22.59", "item", "1937492"], ["/ 1937492", "6.00-"], ["EGGS", "2.41"], ["10% off Storewide", "2.90-", "discount"]], { taxes: ["1.00"], total: "17.10" })
+  );
+  pickPhoto(ui);
+  await ui.waitFor(() => rows(ui).length === 3, { message: "the parsed lines" });
+  assert.match(rowFor(ui, "Alani").textContent, /was \$22\.59, -\$6\.00 discount/);
+  assert.ok(rowFor(ui, "10% Off Storewide"));
+  assert.equal(ui.text("#receiptTotal"), "$17.10");
+  assert.equal(ui.text("#receiptTotalCheck"), "Matches the receipt");
+
+  ui.type("#taxInput", "3.00");
+  assert.equal(ui.text("#receiptTotalCheck"), "$2.00 over the $17.10 on the receipt");
+  assert.ok(ui.$("#receiptTotalCheck").classList.contains("is-off"));
+  ui.type("#taxInput", "1.00");
+
+  // The text beside the photo says the same thing, so itemizing it changes nothing.
+  ui.click("#parseButton");
+  assert.equal(rows(ui).length, 3);
+  assert.equal(ui.text("#receiptTotal"), "$17.10");
+  assert.equal(ui.text("#receiptTotalCheck"), "Matches the receipt");
+
+  ui.click("#clearImageButton");
+  assert.ok(ui.$("#receiptTotalCheck").classList.contains("hidden"));
+
+  // Three reads that never add up: the lines are shown, and said to be wrong.
+  const wrong = () => reply("Store", [["MILK", "4.00"]], { total: "5.00" });
+  replies.push(wrong(), wrong(), wrong());
+  pickPhoto(ui);
+  await ui.waitFor(() => /don't add up/.test(ui.text("#ocrStatusText")), { message: "the warning" });
+  assert.equal(ui.text("#receiptTotalCheck"), "$1.00 under the $5.00 on the receipt");
+
+  const slip = reply("Cafe", [], { taxes: ["0.83"], total: "15.73" });
+  replies.push(slip, slip);
+  pickPhoto(ui);
+  await ui.waitFor(() => /a total but no items/.test(ui.text("#ocrStatusText")), { message: "the card slip" });
+  assert.equal(ui.text("#receiptTotal"), "$15.73");
+});
+
 test("without a Gemini key, a photo sends you to Settings", async () => {
   const ui = await openApp(server, { as: await server.signUp() });
   ui.setFiles("#receiptImage", [ui.file("receipt.png", PNG_BYTES, "image/png")]);
