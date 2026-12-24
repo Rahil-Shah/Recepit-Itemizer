@@ -307,6 +307,44 @@ test("the lines are checked against the receipt's own total, for as long as they
   assert.equal(ui.text("#receiptTotal"), "$15.73");
 });
 
+test("a photo that is not a receipt is turned away, and cannot be saved", async () => {
+  const user = await server.signUp();
+  await user.put("/api/gemini-key", { apiKey: "AIza" + "x".repeat(35) });
+  const ui = await openApp(server, { as: user });
+  const saved = async () => (await user.get("/api/receipts")).body;
+
+  // Lines typed first, then a photo of something else.
+  ui.type("#receiptText", "Milk 4.00");
+  ui.click("#parseButton");
+  replies.push(JSON.stringify({ isReceipt: false, documentType: "a cat", rows: [], taxes: [] }));
+  pickPhoto(ui, "cat.png");
+  // Nothing can be saved with a photo that is still being looked at.
+  ui.click("#saveReceiptButton");
+  assert.match(ui.text("#saveStatus"), /Wait for the photo/);
+  await ui.waitFor(() => /doesn't look like a receipt/.test(ui.text("#ocrStatusText")), { message: "the refusal" });
+  assert.ok(ui.$("#receiptPreviewWrap").classList.contains("hidden"));
+  assert.ok(ui.$("#retryParseButton").classList.contains("hidden"), "the same photo would be refused again");
+  assert.equal(rows(ui).length, 1, "the typed line stays");
+  ui.click("#saveReceiptButton");
+  await ui.waitFor(() => /^Saved to history\.$/.test(ui.text("#saveStatus")), { message: "the save without a photo" });
+  assert.equal((await saved())[0].hasImage, false);
+
+  // Gemini was down when the photo was picked, so it was never looked at. The
+  // save looks.
+  replies.push(new Response("{}", { status: 400 }));
+  pickPhoto(ui, "cat.png");
+  await ui.waitFor(() => /Receipt parsing failed/.test(ui.text("#ocrStatusText")), { message: "the failed read" });
+  assert.ok(!ui.$("#receiptPreviewWrap").classList.contains("hidden"));
+  replies.push(JSON.stringify({ isReceipt: false, documentType: "a cat" }));
+  ui.click("#saveReceiptButton");
+  await ui.waitFor(() => /so it was removed/.test(ui.text("#saveStatus")), { message: "the refused save" });
+  assert.ok(ui.$("#receiptPreviewWrap").classList.contains("hidden"));
+  assert.equal((await saved()).length, 1);
+  ui.click("#saveReceiptButton");
+  await ui.waitFor(async () => (await saved()).length === 2, { message: "the second save" });
+  assert.ok((await saved()).every((receipt) => !receipt.hasImage));
+});
+
 test("without a Gemini key, a photo sends you to Settings", async () => {
   const ui = await openApp(server, { as: await server.signUp() });
   ui.setFiles("#receiptImage", [ui.file("receipt.png", PNG_BYTES, "image/png")]);
