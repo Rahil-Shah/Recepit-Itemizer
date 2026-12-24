@@ -1,0 +1,107 @@
+[
+  {
+    "isReceipt": true,
+    "documentType": "store receipt",
+    "storeName": "MARLOW GENERAL",
+    "rows": [
+      {
+        "itemCode": "212052041",
+        "text": "GG EGGS NF",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "$2.49",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": "071050772",
+        "text": "AMYLU NF",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "$5.99",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": null,
+        "text": "Regular Price $6.79",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "",
+        "kind": "note",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": "261000148",
+        "text": "GOOD GATHER NF",
+        "quantity": "2 @ $1.99 ea",
+        "crossedOut": null,
+        "amount": "$3.98",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": "266100200",
+        "text": "GG FRUIT NF",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "$2.03",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": "049000113",
+        "text": "LOTION T",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "$4.49",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": "245100911",
+        "text": "WATER FILTER T",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "$9.99",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": null,
+        "text": "Regular Price $12.99",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "",
+        "kind": "note",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": null,
+        "text": "10% off Storewide",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "$2.90 -",
+        "kind": "discount",
+        "appliesTo": "order",
+        "lowConfidence": false
+      }
+    ],
+    "subtotal": "$28.97",
+    "taxes": [
+      "$1.06",
+      "$0.23"
+    ],
+    "total": "$27.36",
+    "tip": null,
+    "amountPaid": null
+  }
+]
