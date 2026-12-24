@@ -929,6 +929,28 @@ namespace ReceiptRing.App {
       const itemSum = this.getSubtotal();
       const grandTotal = itemSum + this.getTaxAmount();
       this.elements.receiptTotal.textContent = this.currencyFormatService.format(grandTotal);
+      this.renderTotalCheck(grandTotal);
+    }
+
+    /** Says whether the lines on screen come to what the receipt printed. */
+    private renderTotalCheck(grandTotal: number): void {
+      const element = this.elements.receiptTotalCheck;
+      const known = this.printedTotal !== null && this.receiptLines.length > 0;
+      element.classList.toggle("hidden", !known);
+      if (this.printedTotal === null || !known) {
+        element.textContent = "";
+        return;
+      }
+
+      const cents = Math.round(grandTotal * 100) - Math.round(this.printedTotal * 100);
+      const format = (amount: number) => this.currencyFormatService.format(amount);
+      const message =
+        cents === 0
+          ? "Matches the receipt"
+          : `${format(Math.abs(cents) / 100)} ${cents > 0 ? "over" : "under"} the ${format(this.printedTotal)} on the receipt`;
+      element.classList.toggle("is-off", cents !== 0);
+      // Only when it changes, so a screen reader is not told the same twice.
+      if (element.textContent !== message) element.textContent = message;
     }
 
     private async extractAndItemizeReceipt(file: File): Promise<void> {
