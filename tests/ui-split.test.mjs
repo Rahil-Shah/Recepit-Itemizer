@@ -11,6 +11,21 @@ test.after(async () => {
   await server.close();
 });
 
+/** What the model answers for a photo: lines as printed, [text, amount, kind]. */
+const reply = (storeName, lines, figures) =>
+  JSON.stringify({
+    isReceipt: true,
+    storeName,
+    rows: lines.map(([text, amount, kind = "item", itemCode = null]) => ({ itemCode, text, quantity: null, crossedOut: null, amount, kind, appliesTo: kind === "discount" ? "order" : "item", lowConfidence: false })),
+    subtotal: null,
+    taxes: [],
+    total: null,
+    tip: null,
+    amountPaid: null,
+    ...figures
+  });
+const pickPhoto = (ui, name = "receipt.png") => ui.setFiles("#receiptImage", [ui.file(name, PNG_BYTES, "image/png")]);
+
 const rows = (ui) => ui.$$("#receiptLinesList .table-row");
 const rowFor = (ui, label) => rows(ui).find((row) => row.textContent.includes(label));
 
@@ -210,19 +225,8 @@ test("a photo is read by Gemini into lines, and a failed read offers a retry", a
   const admin = await server.admin();
   const ui = await openApp(server, { as: admin });
 
-  replies.push(
-    JSON.stringify({
-      storeName: "Costco",
-      subtotal: 7,
-      tax: 0.5,
-      total: 7.5,
-      items: [
-        { name: "KS WATER", price: 4, itemCode: "12345" },
-        { name: "BANANAS", price: 3 }
-      ]
-    })
-  );
-  ui.setFiles("#receiptImage", [ui.file("receipt.png", PNG_BYTES, "image/png")]);
+  replies.push(reply("Costco", [["KS WATER", "4.00", "item", "12345"], ["BANANAS", "3.00"]], { taxes: ["0.50"], total: "7.50" }));
+  pickPhoto(ui);
   await ui.waitFor(() => rows(ui).length === 2, { message: "the parsed lines" });
   assert.equal(ui.$("#storeNameInput").value, "Costco");
   assert.equal(ui.$("#taxInput").value, "0.5");
@@ -241,7 +245,7 @@ test("a photo is read by Gemini into lines, and a failed read offers a retry", a
   assert.ok(ui.$("#receiptPreviewWrap").classList.contains("hidden"));
 
   // Drag and drop goes the same way.
-  replies.push(JSON.stringify({ storeName: "Dropped", items: [{ name: "THING", price: 1 }] }));
+  replies.push(reply("Dropped", [["THING", "1.00"]], { total: "1.00" }));
   const drop = new ui.window.Event("drop", { bubbles: true, cancelable: true });
   drop.dataTransfer = { files: [ui.file("dropped.png", PNG_BYTES, "image/png")] };
   ui.$("#dropzone").dispatchEvent(new ui.window.Event("dragover", { bubbles: true, cancelable: true }));
