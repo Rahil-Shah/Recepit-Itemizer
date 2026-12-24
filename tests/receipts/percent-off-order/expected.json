@@ -1,0 +1,15 @@
+{
+  "shows": "\"Regular Price\" notes, a percentage off the whole order after the subtotal, and two tax lines.",
+  "storeName": "Marlow General",
+  "tax": 1.29,
+  "total": 27.36,
+  "lines": [
+    ["GG EGGS", 2.49],
+    ["AMYLU", 5.99],
+    ["GOOD GATHER", 3.98],
+    ["GG FRUIT", 2.03],
+    ["LOTION", 4.49],
+    ["WATER FILTER", 9.99],
+    ["10% OFF STOREWIDE", -2.9]
+  ]
+}
