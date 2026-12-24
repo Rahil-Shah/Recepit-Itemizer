@@ -101,6 +101,9 @@ namespace ReceiptRing.App {
     private receiptImage: Promise<string | null> | null = null;
     // What reading that photo handed back, sent along when it is saved.
     private photoPass: string | null = null;
+    // The total printed on the receipt being split, when it is known. The lines
+    // are checked against it for as long as they are on screen.
+    private printedTotal: number | null = null;
     // The saved receipt the workspace was opened from, while it is being
     // edited. Saving then updates that receipt instead of filing a new one.
     private editingReceipt: Services.SavedReceiptSummary | null = null;
@@ -420,6 +423,7 @@ namespace ReceiptRing.App {
     private loadSample(): void {
       this.elements.receiptText.value = Config.SAMPLE_RECEIPT;
       this.setItemsFromParse(this.parserService.parse(Config.SAMPLE_RECEIPT));
+      this.printedTotal = null;
       this.render();
       void this.reviewAmbiguousItems();
     }
@@ -465,6 +469,7 @@ namespace ReceiptRing.App {
       this.lineModes.clear();
       this.identifications.clear();
       this.lineSelectionService.clear();
+      this.printedTotal = null;
       this.hideOcrStatus();
       // The lines are gone, so there is nothing left to save back to the
       // receipt that was open.
@@ -494,7 +499,9 @@ namespace ReceiptRing.App {
     }
 
     private itemizeReceiptText(): void {
-      this.setItemsFromParse(this.parserService.parse(this.elements.receiptText.value));
+      const text = this.elements.receiptText.value;
+      this.setItemsFromParse(this.parserService.parse(text));
+      this.printedTotal = this.parserService.parsePrintedTotal(text);
       this.render();
     }
 
@@ -1049,6 +1056,7 @@ namespace ReceiptRing.App {
 
       this.elements.receiptText.value = formattedText;
       this.setItemsFromParse(purchaseItems);
+      this.printedTotal = (result.check ? result.check.printedTotal : total) || null;
       this.setSaveStatus("");
       this.render();
     }
