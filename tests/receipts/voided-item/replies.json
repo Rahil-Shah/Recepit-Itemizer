@@ -1,0 +1,106 @@
+[
+  {
+    "isReceipt": true,
+    "documentType": "store receipt",
+    "storeName": "HARBOR MART",
+    "rows": [
+      {
+        "itemCode": "078742093000",
+        "text": "PENNE 16      F",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "1.24 N",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": "036200013180",
+        "text": "GAR ALFREDO      F",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "2.48 N",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": "019462530110",
+        "text": "BATH RUG",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "4.92 X",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": "085081521700",
+        "text": "CANDLE",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "4.97 X",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": "019462530110",
+        "text": "BATH RUG",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "4.92 X",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": "019462530110",
+        "text": "BATH RUG",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "4.92 X",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": null,
+        "text": "** VOIDED ENTRY **",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "",
+        "kind": "void",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": "019462530110",
+        "text": "BATH RUG",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "4.92-X",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": "079656050000",
+        "text": "LIP CARE",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "4.76 X",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      }
+    ],
+    "subtotal": "23.29",
+    "taxes": [
+      "1.68"
+    ],
+    "total": "24.97",
+    "tip": null,
+    "amountPaid": null
+  }
+]
