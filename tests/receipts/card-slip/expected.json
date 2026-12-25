@@ -1,0 +1,9 @@
+{
+  "shows": "A card slip with a total and no items, which becomes one line.",
+  "storeName": "Pine Street Cafe",
+  "tax": 0.83,
+  "total": 15.73,
+  "lines": [
+    ["PURCHASE", 14.9]
+  ]
+}
