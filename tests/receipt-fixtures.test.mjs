@@ -26,3 +26,13 @@ for (const { name, expected, replies } of fixtures) {
     assert.deepEqual(matchReceipt(await read, expected), []);
   });
 }
+
+test("the comparison catches a missing line, an extra one, and names on the wrong prices", () => {
+  const expected = [["GREEN GRAPES", 6.89], ["BANANAS", 1.49]];
+  assert.deepEqual(compareLines([["Green Grapes", 6.89], ["Bananas", 1.49]], expected), []);
+  assert.equal(compareLines([["Green Grapes", 6.89]], expected).length, 1);
+  assert.equal(compareLines([["Green Grapes", 6.89], ["Bananas", 1.49], ["Discount", -4]], expected).length, 1);
+  assert.equal(compareLines([["Bananas", 6.89], ["Green Grapes", 1.49]], expected).length, 4);
+  assert.ok(isSameLabel("ORG YEL CNIO", "Org Yel Onio"));
+  assert.ok(!isSameLabel("SOUR CREAM", "SOUR PATCH KIDS"));
+});
