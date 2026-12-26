@@ -51,3 +51,20 @@ export function isSameLabel(a, b) {
   if (one.length > 3 && two.length > 3 && (one.includes(two) || two.includes(one))) return true;
   return editDistance(one, two) <= Math.max(2, Math.floor(Math.max(one.length, two.length) * 0.35));
 }
+
+/**
+ * Everything wrong with a set of lines, in words: every expected line has to be
+ * there once with its exact amount, and nothing else. `lines` are [label, amount].
+ */
+export function compareLines(lines, expected) {
+  const left = lines.map(([label, amount]) => ({ label, cents: cents(amount) }));
+  const problems = [];
+  for (const [label, amount] of expected) {
+    // A line that came down to nothing may be shown or left out.
+    const index = left.findIndex((line) => line.cents === cents(amount) && isSameLabel(line.label, label));
+    if (index >= 0) left.splice(index, 1);
+    else if (amount !== 0) problems.push(`missing ${label} ${amount.toFixed(2)}`);
+  }
+  for (const line of left) problems.push(`unexpected ${line.label} ${(line.cents / 100).toFixed(2)}`);
+  return problems;
+}
