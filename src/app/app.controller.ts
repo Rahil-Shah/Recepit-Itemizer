@@ -85,7 +85,6 @@ namespace ReceiptRing.App {
     private receiptCategory: Domain.ReceiptCategory = "Groceries";
     private cameraStream: MediaStream | null = null;
     private isPromptingForCategories = false;
-    private reviewTimer: number | null = null;
     private bankTransactions: Services.BankTransaction[] = [];
     private bankConnections: Services.BankConnection[] = [];
     private monthlySpend: Services.MonthlySpend[] = [];
@@ -2811,17 +2810,6 @@ namespace ReceiptRing.App {
           ? "Pick another month to see its activity."
           : "Connect a bank to import read-only transactions.";
       }
-    }
-
-    private scheduleCategoryReview(): void {
-      if (this.reviewTimer !== null) {
-        window.clearTimeout(this.reviewTimer);
-      }
-
-      this.reviewTimer = window.setTimeout(() => {
-        this.reviewTimer = null;
-        void this.reviewAmbiguousItems();
-      }, 650);
     }
 
     private async reviewAmbiguousItems(): Promise<void> {
