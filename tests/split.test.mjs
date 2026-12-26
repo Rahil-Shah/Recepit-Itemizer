@@ -4,7 +4,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { loadReceiptRing } from "./helpers/load-bundle.mjs";
-import { calculateSplit, personBreakdown, distributeProportionally, describeSplit } from "../server/split.mjs";
+import { distributeProportionally } from "../server/food-share.mjs";
+import { calculateSplit, personBreakdown, describeSplit } from "../server/split.mjs";
 
 const { ReceiptRing } = loadReceiptRing();
 const client = new ReceiptRing.Services.SplitCalculatorService();
@@ -115,4 +116,9 @@ test("describeSplit words a share the way History does", () => {
   assert.equal(describeSplit({ mode: "amount", value: 3, splitCount: 2 }), "Custom amount");
   assert.equal(describeSplit({ mode: "equal", value: 0, splitCount: 3 }), "Split evenly · 3 people");
   assert.equal(describeSplit({ mode: "equal", value: 0, splitCount: 1 }), "Not split");
+});
+
+test("exact ties go to the first in line, whatever floating point makes of them", () => {
+  // The last three are each owed exactly half a cent more, with two to give.
+  assert.deepEqual(distributeProportionally(2761, [560, 1945, 3329, 3106, 234, 1870]), [140, 486, 832, 777, 59, 467]);
 });

@@ -62,9 +62,11 @@ export function splitEvenly(totalCents, personIds, ledger = createCentLedger()) 
 
 /**
  * Split a cent total across weights so the parts sum back to it exactly,
- * giving the leftover cents to the largest fractional remainders.
+ * giving the leftover cents to the largest fractional remainders. Equal
+ * remainders go to the lowest `tiebreak` first, then in order. The same rule
+ * as the client's distributeProportionally.
  */
-export function distributeProportionally(totalCents, weights) {
+export function distributeProportionally(totalCents, weights, tiebreak = []) {
   const weightSum = weights.reduce((sum, weight) => sum + weight, 0);
   if (weightSum === 0 || totalCents === 0) return weights.map(() => 0);
 
@@ -75,7 +77,12 @@ export function distributeProportionally(totalCents, weights) {
 
   const byFraction = exact
     .map((value, index) => ({ index, fraction: Math.abs(value - result[index]) }))
-    .sort((left, right) => right.fraction - left.fraction);
+    .sort(
+      (left, right) =>
+        (Math.abs(right.fraction - left.fraction) > EPSILON ? right.fraction - left.fraction : 0) ||
+        (tiebreak[left.index] ?? 0) - (tiebreak[right.index] ?? 0) ||
+        left.index - right.index
+    );
 
   for (const { index } of byFraction) {
     if (remainder === 0) break;
