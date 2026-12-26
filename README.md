@@ -31,6 +31,7 @@ To use the advanced AI features of Gemini for parsing receipt items, the applica
 ## 🚀 Key Features
 
 - **AI Receipt Parsing**: Gemini copies out what a receipt prints, and the server works out what it means by checking the lines against the printed total, so a discount comes off the right item once, however the store prints it. If the lines don't add up, the photo is read again. The split shows whether it matches the receipt, or by how much it is off. See [How a receipt is read](#how-a-receipt-is-read).
+- **Only receipts are kept**: a photo that isn't of a receipt is turned away, and can't be saved with one.
 - **Multiple Assignment Modes**:
   - **Split Evenly**: Distribute the cost of items equally among selected people.
   - **Split by Percentage**: Allocate item shares based on custom percentages.
