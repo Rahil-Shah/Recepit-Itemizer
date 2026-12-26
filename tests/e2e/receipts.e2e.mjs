@@ -137,3 +137,27 @@ async function checkRefusal(fixture) {
     await close();
   }
 }
+
+for (const fixture of receiptFixtures()) {
+  test(`${fixture.name}: ${fixture.expected.shows}`, async (t) => {
+    const check = fixture.expected.isReceipt === false ? checkRefusal : checkReceipt;
+    const waits = [...OUTAGE_WAITS_MS];
+    let passes = 0;
+    let failures = 0;
+    while (passes < PASSES_NEEDED) {
+      try {
+        await check(fixture);
+        passes += 1;
+      } catch (error) {
+        if (error instanceof Outage && waits.length > 0) {
+          t.diagnostic(error.message);
+          await new Promise((resolve) => setTimeout(resolve, waits.shift()));
+          continue;
+        }
+        failures += 1;
+        if (error instanceof Outage || failures > FAILURES_ALLOWED) throw error;
+        t.diagnostic(`one reading was wrong, trying again: ${error.message}`);
+      }
+    }
+  });
+}
