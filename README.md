@@ -589,3 +589,18 @@ Three things in the app matter for liability and are worth keeping:
    batch bar's **Identify** does just those.
 6. **Assign**: Open a line's dropdown to assign it, or tick several lines and click a name in the batch bar to assign them all at once.
 7. **Settle Up**: Review individual totals under the **Split** panel including taxes.
+
+### How a receipt is read
+
+Stores print the same thing and mean opposites. Costco's `6.00-` under an item still has to come off
+its price; Fry's `YOUR SAVINGS 4.00` already has. Looking at the line can't settle it, but the receipt's
+total can.
+
+1. **Copy** (`server/receipt-reader.mjs`): the model is asked only what is printed, line by line, minus
+   signs included. It does no arithmetic.
+2. **Work it out** (`server/receipt-reconcile.mjs`): each line that could mean more than one thing
+   (discounts, "you saved" notes, voids, coupons) is tried each way, and the likeliest combination that
+   comes to the printed total, to the cent, is used.
+3. **Look again**: if none does, something was misread. The photo goes back with the size of the gap and
+   the lines most likely to blame, then once more to a stronger model. If it still doesn't add up, the
+   closest reading is shown, marked with how far off it is.
