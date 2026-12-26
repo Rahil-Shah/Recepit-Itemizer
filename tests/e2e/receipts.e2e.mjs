@@ -106,3 +106,34 @@ async function checkReceipt(fixture) {
     await close();
   }
 }
+
+async function checkRefusal(fixture) {
+  const { page, admin, close } = await openApp();
+  try {
+    const response = await readPhoto(page, fixture);
+    assert.equal(response.status(), 422);
+    assert.match(await page.locator("#ocrStatusText").textContent(), /doesn't look like a receipt/);
+    assert.ok(await page.locator("#receiptPreviewWrap").isHidden(), "the photo is gone from the page");
+    assert.equal(await page.locator("#receiptLinesList .table-row").count(), 0);
+
+    // Lines typed by hand can still be saved, but not with that photo.
+    await page.fill("#receiptText", "Milk 4.00");
+    await page.click("#parseButton");
+    assert.equal(await save(page), "Saved to history.");
+    assert.equal((await latestReceipt(admin)).imageData, null);
+
+    // Nor does going around the page help.
+    replies = [{ documentType: "something else", isReceipt: false }];
+    uncheckedPhotos = 0;
+    const direct = await admin.post("/api/receipts", {
+      category: "Other",
+      lines: [{ clientId: "a", label: "Milk", amount: 4 }],
+      imageDataUrl: `data:image/jpeg;base64,${fixture.photo.toString("base64")}`
+    });
+    // With no answer from either model the server lets a photo through, by design.
+    if (LIVE && direct.status === 201 && uncheckedPhotos === 2) throw new Outage("Gemini could not be asked about the photo");
+    assert.equal(direct.status, 422);
+  } finally {
+    await close();
+  }
+}
