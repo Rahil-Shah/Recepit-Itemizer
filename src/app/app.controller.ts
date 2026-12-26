@@ -3011,14 +3011,7 @@ namespace ReceiptRing.App {
             )
         );
         const fileName = this.dataExportService.fileName(exportedAt);
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = fileName;
-        document.body.append(link);
-        link.click();
-        link.remove();
-        window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+        this.saveFile(blob, fileName);
         this.notificationService.success(`Downloaded ${fileName}.`);
       } catch (error) {
         this.notificationService.error(error instanceof Error ? error.message : "Could not export your data.");
@@ -3063,14 +3056,7 @@ namespace ReceiptRing.App {
           now
         );
         const fileName = this.adminBackupService.fileName(now);
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = fileName;
-        document.body.append(link);
-        link.click();
-        link.remove();
-        window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+        this.saveFile(blob, fileName);
         this.notificationService.success(`Downloaded ${fileName}.`);
       } catch (error) {
         this.notificationService.error(error instanceof Error ? error.message : "The backup failed.");
@@ -3081,20 +3067,26 @@ namespace ReceiptRing.App {
       }
     }
 
+    /** Hands a file to the browser to download. */
+    private saveFile(blob: Blob, fileName: string): void {
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = fileName;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      // Give the browser a moment to start the download before the URL goes.
+      window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    }
+
     // Admin only: everything spent, as a CSV, not just education expenses.
     private async downloadSpendingExport(): Promise<void> {
       const button = this.elements.spendingExportButton;
       UI.setBusy(button, true);
       try {
         const { blob, fileName } = await this.educationExportApiService.downloadSpending();
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = fileName;
-        document.body.append(link);
-        link.click();
-        link.remove();
-        window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+        this.saveFile(blob, fileName);
         this.notificationService.success(`Downloaded ${fileName}.`);
       } catch (error) {
         this.notificationService.error(error instanceof Error ? error.message : "Export failed.");
@@ -3127,15 +3119,7 @@ namespace ReceiptRing.App {
       this.exportAbort = abort;
       try {
         const { blob, fileName } = await this.educationExportApiService.download(period, format, abort.signal);
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = fileName;
-        document.body.append(link);
-        link.click();
-        link.remove();
-        // Give the browser a moment to start the download before the URL goes.
-        window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+        this.saveFile(blob, fileName);
         this.rememberExportFormat(format);
         // Finished, so closing is not a cancellation.
         this.exportAbort = null;
