@@ -1,0 +1,13 @@
+[
+  {
+    "isReceipt": false,
+    "documentType": "restaurant menu",
+    "storeName": null,
+    "rows": [],
+    "subtotal": null,
+    "taxes": [],
+    "total": null,
+    "tip": null,
+    "amountPaid": null
+  }
+]
