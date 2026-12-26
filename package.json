@@ -9,6 +9,7 @@
     "check": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.shared.json && tsc -p tsconfig.server.json",
     "build:tests": "tsc -p tests/tsconfig.json && tsc -p tests/tsconfig.app.json && tsc -p tests/tsconfig.shared.json && node tests/helpers/wrap-bundle.mjs",
     "test": "npm run build:tests && node --test tests/*.test.mjs",
+    "test:e2e": "tsc -p tsconfig.json && tsc -p tsconfig.shared.json && node --test tests/e2e/receipts.e2e.mjs",
     "prisma:generate": "prisma generate",
     "db:up": "docker compose up -d",
     "db:down": "docker compose down",
