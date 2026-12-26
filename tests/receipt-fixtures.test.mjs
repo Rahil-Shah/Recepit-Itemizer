@@ -11,3 +11,18 @@ test("there are receipts to check, and photos of something else", () => {
   assert.ok(fixtures.filter((fixture) => fixture.expected.lines).length >= 7);
   assert.ok(fixtures.filter((fixture) => fixture.expected.isReceipt === false).length >= 2);
 });
+
+for (const { name, expected, replies } of fixtures) {
+  test(`${name}: ${expected.shows}`, async () => {
+    const answers = replies();
+    const read = readReceipt(async () => answers.shift(), { log() {} });
+    if (expected.isReceipt === false) {
+      await assert.rejects(read, NotAReceiptError);
+      return;
+    }
+    // The answer key itself has to add up, or it proves nothing.
+    const cents = expected.lines.reduce((sum, [, amount]) => sum + Math.round(amount * 100), Math.round(expected.tax * 100));
+    assert.equal(cents, Math.round(expected.total * 100));
+    assert.deepEqual(matchReceipt(await read, expected), []);
+  });
+}
