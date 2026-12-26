@@ -63,3 +63,22 @@ async function openApp() {
   await page.locator("#saveReceiptButton").waitFor();
   return { page, admin, close: () => context.close() };
 }
+
+/** Picks the photo and waits for the page to say how reading it went. */
+async function readPhoto(page, fixture) {
+  replies = LIVE ? [] : fixture.replies();
+  const answered = page.waitForResponse((response) => response.url().endsWith("/api/gemini/parse"), { timeout: 150_000 });
+  await page.setInputFiles("#receiptImage", { name: "receipt.jpg", mimeType: "image/jpeg", buffer: fixture.photo });
+  const response = await answered;
+  if (LIVE && [429, 502, 504].includes(response.status())) throw new Outage(`Gemini could not be reached: ${await response.text()}`);
+  await page.locator("#parseButton:not([disabled])").waitFor();
+  return response;
+}
+
+async function save(page) {
+  await page.click("#saveReceiptButton");
+  await page.waitForFunction(() => !/^(Saving\.\.\.)?$/.test(document.querySelector("#saveStatus").textContent));
+  return page.locator("#saveStatus").textContent();
+}
+
+const latestReceipt = (admin) => server.prisma.receipt.findFirst({ where: { userId: admin.user.id }, orderBy: { createdAt: "desc" }, include: { lines: true } });
