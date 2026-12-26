@@ -24,3 +24,21 @@ jobs:
       # The route and UI tests bring their own database (PGlite), so no
       # service container is needed.
       - run: npm run coverage
+
+  # The example receipts in tests/receipts, from the photo picked in a browser to
+  # the receipt saved in the database, on an account made for the run. Gemini's
+  # answers are recorded, so this needs no key and gives the same result each time.
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx prisma generate
+      # Uses the Chrome that comes with the runner.
+      - run: npm run test:e2e
+
