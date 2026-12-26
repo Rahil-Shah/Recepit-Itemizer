@@ -82,3 +82,27 @@ async function save(page) {
 }
 
 const latestReceipt = (admin) => server.prisma.receipt.findFirst({ where: { userId: admin.user.id }, orderBy: { createdAt: "desc" }, include: { lines: true } });
+
+async function checkReceipt(fixture) {
+  const { expected } = fixture;
+  const { page, admin, close } = await openApp();
+  try {
+    await readPhoto(page, fixture);
+
+    const total = `$${expected.total.toFixed(2)}`;
+    assert.equal(await page.locator("#receiptTotal").textContent(), total, "the total on the page");
+    assert.equal(await page.locator("#receiptTotalCheck").textContent(), "Matches the receipt");
+    assert.equal(Number(await page.inputValue("#taxInput")), expected.tax);
+    const names = await page.locator("#receiptLinesList").textContent();
+    assert.doesNotMatch(names, /unnamed|unknown item/i, "every line has a name");
+
+    assert.match(await save(page), /Saved to history with the receipt photo/);
+    const saved = await latestReceipt(admin);
+    assert.deepEqual(compareLines(saved.lines.map((line) => [line.label, Number(line.amount)]), expected.lines), []);
+    assert.equal(Number(saved.total), expected.total);
+    assert.equal(Number(saved.tax), expected.tax);
+    assert.ok(saved.imageData.length > 1000, "the photo is kept");
+  } finally {
+    await close();
+  }
+}
