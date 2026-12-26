@@ -30,7 +30,7 @@ To use the advanced AI features of Gemini for parsing receipt items, the applica
 
 ## 🚀 Key Features
 
-- **AI Receipt Parsing**: Sends the receipt photo to the Gemini 3.5 Flash Lite API to reliably extract items, prices, discounts, and totals.
+- **AI Receipt Parsing**: Gemini copies out what a receipt prints, and the server works out what it means by checking the lines against the printed total, so a discount comes off the right item once, however the store prints it. If the lines don't add up, the photo is read again. The split shows whether it matches the receipt, or by how much it is off. See [How a receipt is read](#how-a-receipt-is-read).
 - **Multiple Assignment Modes**:
   - **Split Evenly**: Distribute the cost of items equally among selected people.
   - **Split by Percentage**: Allocate item shares based on custom percentages.
@@ -579,7 +579,7 @@ Three things in the app matter for liability and are worth keeping:
 ## ⚙️ How It Works
 
 1. **Upload or Capture**: Upload a receipt image file or use the built-in camera function to capture one.
-2. **Parse**: The image is sent to the Gemini API, which returns the structured line items, discounts, and totals.
+2. **Parse**: The photo is read into items, discounts and tax that add up to the receipt's total (see below).
 3. **Itemize**: You can also paste raw receipt text and click **Itemize receipt** to detect lines locally.
 4. **Add People**: Enter names of individuals to add them to the splitting roster.
 5. **Identify** (optional): Click **Identify items** to turn abbreviated line
