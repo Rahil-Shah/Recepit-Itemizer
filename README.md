@@ -530,9 +530,10 @@ things decide whether it is lossless:
 | `npm run db:migrate` | Create & apply a migration (development) |
 | `npm run db:deploy` | Apply existing migrations (production) |
 | `npm run build` | Generate the Prisma client and compile the TypeScript frontend to `public/app.js` and the share link's page to `public/shared.js` |
-| `npm run check` | Typecheck the frontend without emitting |
+| `npm run check` | Typecheck the frontend, and the server files marked `// @ts-check`, without emitting |
 | `npm test` | Build the test bundles and run every test (unit, API routes, and UI) |
-| `npm run coverage` | The same, with coverage of `src/` and `server/`; fails under 80% of lines |
+| `npm run test:e2e` | Take the example receipts through the app in a real browser (Chrome) |
+| `npm run coverage` | `npm test`, with coverage of `src/` and `server/`; fails under 80% of lines |
 | `npm run dev` | Run the server with `--watch` for reloads |
 | `npm run start` | Build the frontend and start the server |
 | `npm run vercel-build` | What Vercel runs on deploy: generate the client, `migrate deploy`, compile |
@@ -545,6 +546,19 @@ tests open `public/index.html` and the app compiled from `src/` (and `public/sha
 bundle) in jsdom, pointed at that same test server. Gemini and Plaid are stubbed. `npm run coverage` reports against the TypeScript and server
 sources, counting files no test loads as zero, and CI (`.github/workflows/test.yml`) runs it on every
 push and pull request.
+
+`npm run test:e2e` takes the photos in [`tests/receipts`](tests/receipts) through the whole app: picked
+in a real browser, read by the server, shown, saved, and compared with what each receipt says. The
+account and database are made for the run. Gemini's answers are recorded, so it needs no key. To have
+Gemini read the photos for real:
+
+```bash
+E2E_GEMINI=live GEMINI_API_KEY=your_key npm run test:e2e
+```
+
+CI runs both, as `e2e` and `e2e-live`. The live one needs a `GEMINI_API_KEY` repository secret
+(**Settings → Secrets and variables → Actions**) and fails without it. A key of its own is best, so
+tests don't use up the app's quota.
 
 ---
 
