@@ -1,0 +1,39 @@
+# The example receipts in tests/receipts, really read by Gemini. This is what
+# notices a prompt or a model that has started getting receipts wrong. Needs the
+# GEMINI_API_KEY repository secret, and fails without it. GitHub gives no secrets
+# to pull requests from forks or Dependabot, so those skip it (a skipped job
+# counts as passed where the check is required).
+#
+# Apart from test.yml because that also runs on pushes, where this would be
+# skipped, and so count as passed, on the very commit a pull request is checking.
+name: Live receipts
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  e2e-live:
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Only the latest push of a pull request is worth the calls.
+    concurrency:
+      group: e2e-live-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx prisma generate
+      - run: npm run test:e2e
+        env:
+          E2E_GEMINI: live
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
