@@ -49,3 +49,17 @@ console.error = (...args) => {
   if (/^Could not check a receipt photo with/.test(String(args[0]))) uncheckedPhotos += 1;
   logError(...args);
 };
+
+/** The Split tab, signed in to a new account that may use the server's key. */
+async function openApp() {
+  const admin = await server.admin();
+  const context = await browser.newContext({ viewport: { width: 1280, height: 1000 } });
+  await context.addCookies([{ name: "rr_session", value: admin.sessionToken, url: server.baseUrl }]);
+  const page = await context.newPage();
+  // Web fonts are not what is being tested.
+  await page.route((url) => url.origin !== server.baseUrl, (route) => route.abort());
+  await page.goto(server.baseUrl);
+  await page.locator("#receiptImage").waitFor({ state: "attached" });
+  await page.locator("#saveReceiptButton").waitFor();
+  return { page, admin, close: () => context.close() };
+}
