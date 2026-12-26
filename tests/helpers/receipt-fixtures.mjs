@@ -68,3 +68,17 @@ export function compareLines(lines, expected) {
   for (const line of left) problems.push(`unexpected ${line.label} ${(line.cents / 100).toFixed(2)}`);
   return problems;
 }
+
+/** The same for a whole answer from POST /api/gemini/parse. */
+export function matchReceipt(receipt, expected) {
+  const problems = compareLines(
+    receipt.items.map((item) => [item.name, item.price - item.discount]),
+    expected.lines
+  );
+  if (cents(receipt.tax) !== cents(expected.tax)) problems.push(`tax ${receipt.tax}, not ${expected.tax}`);
+  if (cents(receipt.total) !== cents(expected.total)) problems.push(`total ${receipt.total}, not ${expected.total}`);
+  const sum = receipt.items.reduce((all, item) => all + cents(item.price) - cents(item.discount), 0) + cents(receipt.tax);
+  if (sum !== cents(expected.total)) problems.push(`items and tax come to ${sum / 100}, not ${expected.total}`);
+  if (!letters(receipt.storeName).includes(letters(expected.storeName))) problems.push(`store "${receipt.storeName}", not "${expected.storeName}"`);
+  return problems;
+}
