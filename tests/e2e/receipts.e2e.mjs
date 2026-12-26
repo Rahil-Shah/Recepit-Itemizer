@@ -39,3 +39,13 @@ test.after(async () => {
   restore();
   await server.close();
 });
+
+class Outage extends Error {}
+
+// How often the server said it got no answer about a photo it was saving.
+let uncheckedPhotos = 0;
+const logError = console.error;
+console.error = (...args) => {
+  if (/^Could not check a receipt photo with/.test(String(args[0]))) uncheckedPhotos += 1;
+  logError(...args);
+};
