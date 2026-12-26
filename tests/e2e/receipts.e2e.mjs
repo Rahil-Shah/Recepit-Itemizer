@@ -31,3 +31,11 @@ let replies = [];
 let restore = () => {};
 if (LIVE) useRealGemini();
 else restore = stubGemini(() => JSON.stringify(replies.shift() ?? {}));
+
+const CHROMIUM = process.env.CHROMIUM_PATH ?? "/opt/pw-browsers/chromium";
+const browser = await chromium.launch(existsSync(CHROMIUM) ? { executablePath: CHROMIUM } : { channel: "chrome" });
+test.after(async () => {
+  await browser.close();
+  restore();
+  await server.close();
+});
