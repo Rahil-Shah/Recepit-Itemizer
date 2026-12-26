@@ -1,0 +1,33 @@
+// The example receipts (tests/receipts), all the way through: the photo is
+// picked in the page, shrunk by a real browser, read by the real server, shown
+// as lines, saved, and compared with what the paper says.
+//
+//   npm run test:e2e                      the model's answers are replayed
+//   E2E_GEMINI=live npm run test:e2e      Gemini reads the photos, with GEMINI_API_KEY
+//
+// Replayed, it proves the app is right about a correct reading. Live, it proves
+// that the prompt and the model still give one. The account and the database
+// are made for the run and gone after it.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
+import { chromium } from "playwright-core";
+import { startTestServer, stubGemini, useRealGemini } from "../helpers/test-server.mjs";
+import { compareLines, receiptFixtures } from "../helpers/receipt-fixtures.mjs";
+
+const LIVE = process.env.E2E_GEMINI === "live";
+if (LIVE && !process.env.GEMINI_API_KEY) {
+  throw new Error("E2E_GEMINI=live needs GEMINI_API_KEY. In GitHub: Settings, Secrets and variables, Actions.");
+}
+// A model is not a function: one odd reading in three is not a regression, two
+// are. Replayed answers never vary, so once is enough.
+const PASSES_NEEDED = LIVE ? 2 : 1;
+const FAILURES_ALLOWED = LIVE ? 1 : 0;
+// Gemini being busy says nothing about this code. Wait for it, within reason.
+const OUTAGE_WAITS_MS = LIVE ? [15_000, 30_000, 60_000] : [];
+
+const server = await startTestServer();
+let replies = [];
+let restore = () => {};
+if (LIVE) useRealGemini();
+else restore = stubGemini(() => JSON.stringify(replies.shift() ?? {}));
