@@ -442,6 +442,7 @@ Postgres does.
    | `MAX_USERS`, `MAX_RECEIPTS_PER_USER` | optional: both default to 20, and only matter when sign-up is open |
    | `AUTH_SESSION_SECRET`, `TOKEN_ENCRYPTION_KEY` | generated as described above |
    | `GEMINI_API_KEY`, `GEMINI_MODEL` | your Gemini key (or save one in Settings after signing in) and the model |
+   | `GEMINI_ESCALATION_MODEL` | optional: the model used when that one is busy or keeps misreading a receipt. Defaults to `gemini-3.5-flash` |
    | `PUBLIC_URL` | optional: your app's address, if the MCP connector reports a mismatched one (see [Connecting Claude](#-connecting-claude-mcp)) |
    | `PLAID_ENV`, `PLAID_CLIENT_ID`, `PLAID_SECRET` | optional, for bank import |
 
