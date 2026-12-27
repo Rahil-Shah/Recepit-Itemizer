@@ -10,9 +10,8 @@
 // are made for the run and gone after it.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
-import { chromium } from "playwright-core";
 import { startTestServer, stubGemini, useRealGemini } from "../helpers/test-server.mjs";
+import { launchBrowser, stayOn } from "../helpers/browser.mjs";
 import { compareLines, receiptFixtures } from "../helpers/receipt-fixtures.mjs";
 
 const LIVE = process.env.E2E_GEMINI === "live";
@@ -32,8 +31,7 @@ let restore = () => {};
 if (LIVE) useRealGemini();
 else restore = stubGemini(() => JSON.stringify(replies.shift() ?? {}));
 
-const CHROMIUM = process.env.CHROMIUM_PATH ?? "/opt/pw-browsers/chromium";
-const browser = await chromium.launch(existsSync(CHROMIUM) ? { executablePath: CHROMIUM } : { channel: "chrome" });
+const browser = await launchBrowser();
 test.after(async () => {
   await browser.close();
   restore();
@@ -56,8 +54,7 @@ async function openApp() {
   const context = await browser.newContext({ viewport: { width: 1280, height: 1000 } });
   await context.addCookies([{ name: "rr_session", value: admin.sessionToken, url: server.baseUrl }]);
   const page = await context.newPage();
-  // Web fonts are not what is being tested.
-  await page.route((url) => url.origin !== server.baseUrl, (route) => route.abort());
+  await stayOn(server, page);
   await page.goto(server.baseUrl);
   await page.locator("#receiptImage").waitFor({ state: "attached" });
   await page.locator("#saveReceiptButton").waitFor();
