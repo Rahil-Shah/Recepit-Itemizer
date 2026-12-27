@@ -74,6 +74,21 @@ async function migratedDatabase() {
   return db;
 }
 
+// No test talks to Google. A call nobody stubbed fails at once, the way an
+// outage would, rather than going out with a made-up key.
+// (tests/e2e lifts this when it is asked to read its photos for real.)
+const networkFetch = globalThis.fetch;
+globalThis.fetch = async (input, init) => {
+  const url = String(input instanceof Request ? input.url : input);
+  if (url.startsWith("https://generativelanguage.googleapis.com/")) throw new Error("Gemini was called without a stub.");
+  return networkFetch(input, init);
+};
+
+/** Lets calls to Gemini out. Only for a run that means to make them. */
+export function useRealGemini() {
+  globalThis.fetch = networkFetch;
+}
+
 /**
  * Outbound calls to Gemini are answered by `handler(body, url)` instead of the
  * network. Everything else (the test client's own requests) goes through.

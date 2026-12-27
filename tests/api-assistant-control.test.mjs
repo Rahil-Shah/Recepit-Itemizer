@@ -223,7 +223,7 @@ test("no assistant can raise its own access or pose as the site", async () => {
 // --- Each area ------------------------------------------------------------------
 
 test("receipts: photos, deleting, and nobody else's", async () => {
-  const { token, receiptId } = await setup();
+  const { user, token, receiptId } = await setup();
   const stranger = await setup();
 
   const [image] = await ok(token, "get_receipt_photo", { receipt_id: receiptId });
@@ -242,6 +242,13 @@ test("receipts: photos, deleting, and nobody else's", async () => {
   assert.equal((await ok(token, "set_receipt_photo", { receipt_id: receiptId, photo_data_url: null })).has_photo, false);
   assert.ok((await call(token, "get_receipt_photo", { receipt_id: receiptId })).error);
   assert.equal((await ok(token, "set_receipt_photo", { receipt_id: receiptId, photo_data_url: JPEG_DATA_URL })).has_photo, true);
+
+  // Nor through an assistant: a photo of something else is not kept.
+  await user.put("/api/gemini-key", { apiKey: `AIza${"x".repeat(35)}` });
+  const restore = stubGemini(() => JSON.stringify({ documentType: "a cat", isReceipt: false }));
+  await refused(token, "set_receipt_photo", { receipt_id: receiptId, photo_data_url: JPEG_DATA_URL }, /doesn't look like a receipt/);
+  restore();
+  await user.delete("/api/gemini-key");
 
   const deleted = await ok(token, "delete_receipt", { receipt_id: receiptId });
   assert.equal(deleted.store, "Corner Shop");

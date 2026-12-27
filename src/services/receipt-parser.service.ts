@@ -6,7 +6,12 @@ namespace ReceiptRing.Services {
     // matching partway into a longer number: "Tv 10999.00" matched "999.00"
     // and the stray "1" was absorbed into the label, booking a $10,999 TV as
     // $999. Anchor to start-of-line or whitespace and accept any length.
-    private readonly amountPattern = /(?:^|\s)(-?\$?\s*\d+(?:,\d{3})*[,.]\d{2}|-?\$\s*\d+)\s*$/;
+    // Money off is as often printed with its minus behind it, sometimes with a
+    // tax flag after that: "6.00-", "4.00-A".
+    private readonly amountPattern = /(?:^|\s)(-?\$?\s*\d+(?:,\d{3})*[,.]\d{2}|-?\$\s*\d+)\s*(-[A-Z]?)?\s*$/;
+    private readonly totalLine = /^(?:grand\s+)?total\b/i;
+    // "/ 1937492": a discount that names the item it belongs to and nothing else.
+    private readonly codeReference = /^\/\s*\d+$/;
     // A run of four or more digits sitting on its own in the label is the
     // item's SKU/PLU. It used to be deleted outright, which threw away the one
     // token that names the product unambiguously -- "GV SHRD MOZZ 8Z" is a
@@ -44,22 +49,51 @@ namespace ReceiptRing.Services {
           // nothing. A code carried past a Subtotal row would attach itself to
           // an item further down the receipt that it has nothing to do with.
           pendingCode = undefined;
-          if (item) items.push(item);
+          if (!item) return;
+
+          const above = items[items.length - 1];
+          if (item.amount < 0 && !/[a-z]/i.test(item.label) && above && above.amount + item.amount >= 0) {
+            // A discount with no words of its own comes off the line above it.
+            above.amount = Number((above.amount + item.amount).toFixed(2));
+            return;
+          }
+          items.push(item);
         });
 
       return items;
+    }
+
+    /** The total printed in the text, or null when it has none. */
+    parsePrintedTotal(text: string): number | null {
+      const totals = text
+        .split(/\n+/)
+        .map((line) => line.trim())
+        .filter((line) => this.totalLine.test(line))
+        .map((line) => line.match(this.amountPattern))
+        .filter((match): match is RegExpMatchArray => match !== null)
+        .map((match) => this.parseAmount(match[1], match[2]))
+        .filter((total) => Number.isFinite(total) && total !== 0);
+      return totals.length > 0 ? totals[totals.length - 1] : null;
     }
 
     private parseLine(line: string, pendingCode?: string): Domain.PurchaseItem | null {
       const match = line.match(this.amountPattern);
       if (!match || match.index === undefined) return null;
 
-      const amount = this.parseAmount(match[1]);
-      const withoutMarks = line.slice(0, match.index).replace(/[*#@]/g, "");
+      const amount = this.parseAmount(match[1], match[2]);
+      // The bullet and colon are how a photo's lines are written out for editing
+      // (see AppController.applyParsedReceiptJson), not part of the name.
+      const withoutMarks = line
+        .slice(0, match.index)
+        .replace(/[*#@]/g, "")
+        .replace(/^-\s+/, "")
+        .replace(/\s*:\s*$/, "")
+        .trim();
       // A code printed on the item's own line describes it more directly than
       // one on the line above, so an inline code wins.
-      const itemCode = this.extractItemCode(withoutMarks) ?? pendingCode;
-      const label = withoutMarks.replace(this.itemCodePattern, "").trim();
+      const isReference = this.codeReference.test(withoutMarks);
+      const itemCode = isReference ? undefined : this.extractItemCode(withoutMarks) ?? pendingCode;
+      const label = isReference ? withoutMarks : withoutMarks.replace(this.itemCodePattern, "").trim();
 
       if (!label || this.ignoredLabel.test(label) || !Number.isFinite(amount) || amount === 0) {
         return null;
@@ -100,14 +134,15 @@ namespace ReceiptRing.Services {
         .join(" ");
     }
 
-    private parseAmount(value: string): number {
+    private parseAmount(value: string, trailingMinus?: string): number {
       const compactValue = value.replace(/[$\s]/g, "");
       const normalizedValue =
         compactValue.includes(".") || !compactValue.includes(",")
           ? compactValue.replace(/,/g, "")
           : compactValue.replace(",", ".");
 
-      return Number(normalizedValue);
+      const amount = Number(normalizedValue);
+      return trailingMinus ? -Math.abs(amount) : amount;
     }
   }
 }

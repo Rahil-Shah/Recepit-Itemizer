@@ -1,0 +1,28 @@
+[
+  {
+    "isReceipt": true,
+    "documentType": "credit card payment slip",
+    "storeName": "PINE STREET CAFE",
+    "rows": [],
+    "subtotal": null,
+    "taxes": [
+      "$0.83"
+    ],
+    "total": "$15.73",
+    "tip": null,
+    "amountPaid": null
+  },
+  {
+    "isReceipt": true,
+    "documentType": "store receipt",
+    "storeName": "PINE STREET CAFE",
+    "rows": [],
+    "subtotal": null,
+    "taxes": [
+      "$0.83"
+    ],
+    "total": "$15.73",
+    "tip": null,
+    "amountPaid": null
+  }
+]

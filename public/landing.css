@@ -77,9 +77,10 @@
 }
 
 .site-nav-actions {
-  display: none;
+  display: flex;
   align-items: center;
   gap: 6px;
+  margin-left: auto;
 }
 
 .site-nav-actions .btn {
@@ -92,7 +93,8 @@
   place-items: center;
   width: 42px;
   height: 42px;
-  margin-left: auto;
+  /* Pulls it in beside the dark mode button, past the bar's wider gap. */
+  margin-left: -18px;
   padding: 0;
   border: 0;
   border-radius: 50%;
@@ -148,10 +150,20 @@
   margin-top: 16px;
 }
 
+/* On a phone the menu holds these, and only dark mode stays in the bar. */
+@media (max-width: 899.98px) {
+  .site-nav-actions .btn {
+    display: none;
+  }
+}
+
 @media (min-width: 900px) {
-  .site-nav-links,
-  .site-nav-actions {
+  .site-nav-links {
     display: flex;
+  }
+
+  .site-nav-actions {
+    margin-left: 0;
   }
 
   .site-nav-toggle,

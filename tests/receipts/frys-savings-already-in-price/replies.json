@@ -1,0 +1,566 @@
+[
+  {
+    "isReceipt": true,
+    "documentType": "store receipt",
+    "storeName": "FRY'S FOOD STORES",
+    "rows": [
+      {
+        "itemCode": null,
+        "text": "CAMPBELLS SOUP V",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "0.00 B",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": null,
+        "text": "YOUR SAVINGS",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "2.99",
+        "kind": "discount",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": null,
+        "text": "CAMPBELLS SOUP V",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "2.99 B",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": null,
+        "text": "BIG K DIET COLA",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "1.00 B",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": null,
+        "text": "BARLLA RIGATONI",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "1.99 B",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": null,
+        "text": "KRO IC SANDWCH V",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "3.00 B",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": null,
+        "text": "YOUR SAVINGS",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "0.29",
+        "kind": "discount",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": null,
+        "text": "KRO IC MNT CHC CHP",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "2.99 B",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": null,
+        "text": "KRO IC CHC FRN VAN",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "2.99 B",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": null,
+        "text": "KRO TOMATO PASTE",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "0.99 B",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": null,
+        "text": "SMRTWY MAYONNAISE",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "2.79 B",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": null,
+        "text": "SMRTWY HAMBURGER B",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "1.49 B",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": null,
+        "text": "SMRTWY WHITE RT BR",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "1.49 B",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": null,
+        "text": "KRO WHITE RND TOP",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "1.99 B",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": null,
+        "text": "KRO PROTEIN PENNE V",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "1.99 B",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": null,
+        "text": "YOUR SAVINGS",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "0.20",
+        "kind": "discount",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": null,
+        "text": "SMRTWY PWD SGR MIN",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "1.34 B",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": null,
+        "text": "SMRTWY FRST MIN DO",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "1.34 B",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": null,
+        "text": "SMRTWY PWD SGR MIN",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "1.34 B",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": null,
+        "text": "KRO MEX BLD SHRD C V",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "13.49 B",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": null,
+        "text": "YOUR SAVINGS",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "0.50",
+        "kind": "discount",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": null,
+        "text": "POMP LIME JUICE",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "2.99 B",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": null,
+        "text": "BLK FRST HM SLCD",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "4.49 B",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": null,
+        "text": "OSCM BACON V",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "4.99 B",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": null,
+        "text": "YOUR SAVINGS",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "4.00",
+        "kind": "discount",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": null,
+        "text": "STO TOM BASIL PAST",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "2.79 B",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": null,
+        "text": "KRO BK DR K",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "1.00 B",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": null,
+        "text": "CAMPBELLS SOUP V",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "0.00 B",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": null,
+        "text": "YOUR SAVINGS",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "2.99",
+        "kind": "discount",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": null,
+        "text": "CAMPBELLS SOUP V",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "2.99 B",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": null,
+        "text": "DORITO CHIPS",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "5.49 B",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": null,
+        "text": "DORITOS FLAMIN HOT",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "5.49 B",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": null,
+        "text": "KRO SAUSAGE V",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "3.99 B",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": null,
+        "text": "YOUR SAVINGS",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "0.30",
+        "kind": "discount",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": null,
+        "text": "KR MERCADO TACO MT",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "9.59 B",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": null,
+        "text": "DORITO TORT CHPS",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "0.00 B",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": null,
+        "text": "Buy 2 Get 2 Free",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "5.49",
+        "kind": "discount",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": null,
+        "text": "DORITO CHIPS",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "0.00 B",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": null,
+        "text": "Buy 2 Get 2 Free",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "5.49",
+        "kind": "discount",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": null,
+        "text": "TAKIS FUEGO V",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "1.99 B",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": null,
+        "text": "YOUR SAVINGS",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "1.30",
+        "kind": "discount",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": null,
+        "text": "eCpn Takis",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "1.00",
+        "kind": "discount",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": null,
+        "text": "BIG K CITRUS DROP",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "1.00 B",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": null,
+        "text": "BIG K COLA",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "1.00 B",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": null,
+        "text": "KROGER MUSTARD",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "0.99 B",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": null,
+        "text": "KROGER CHOC MILK",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "2.79 B",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": null,
+        "text": "KRO IC STHRN BTR",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "2.99 B",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": null,
+        "text": "KROGER WHPPNG CRM",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "3.29 B",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": null,
+        "text": "SMRTWY KETCHUP",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "0.99 B",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": null,
+        "text": "VLSC PICKLES V",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "3.19 B",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": null,
+        "text": "YOUR SAVINGS",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "0.50",
+        "kind": "discount",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": null,
+        "text": "KRO APPLESAUCE",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "2.29 B",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": null,
+        "text": "DIAL LIQ HAND SOAP",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "1.59 T",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": null,
+        "text": "KRO TOMATO PASTE",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "0.99 B",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": null,
+        "text": "Load Digital Cpns",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "",
+        "kind": "note",
+        "appliesTo": "item",
+        "lowConfidence": false
+      }
+    ],
+    "subtotal": null,
+    "taxes": [
+      "2.08"
+    ],
+    "total": "112.20",
+    "tip": null,
+    "amountPaid": null
+  }
+]

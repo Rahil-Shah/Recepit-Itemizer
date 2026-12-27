@@ -46,6 +46,20 @@ namespace ReceiptRing.Services {
     // The receipt photo as a base64 data URL, kept with the saved receipt.
     // Null when the receipt was typed or pasted rather than photographed.
     imageDataUrl: string | null;
+    // What reading that photo handed back (ParsedReceipt.photoPass). Without
+    // one the server looks at the photo itself before keeping it.
+    photoPass?: string | null;
+  }
+
+  /** A save the server refused, with its reason worded for the person saving. */
+  export class ReceiptSaveError extends Error {
+    constructor(
+      message: string,
+      readonly code: string | null
+    ) {
+      super(message);
+      this.name = "ReceiptSaveError";
+    }
   }
 
   export interface SavedReceiptLineAssignment {
@@ -160,10 +174,7 @@ namespace ReceiptRing.Services {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload)
       });
-      if (!response.ok) {
-        const message = await response.text();
-        throw new Error(`Save failed (${response.status}): ${message}`);
-      }
+      if (!response.ok) throw await this.saveError(response, "Could not save the receipt");
       return (await response.json()) as SavedReceiptSummary;
     }
 
@@ -178,11 +189,13 @@ namespace ReceiptRing.Services {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload)
       });
-      if (!response.ok) {
-        const message = await response.text();
-        throw new Error(`Update failed (${response.status}): ${message}`);
-      }
+      if (!response.ok) throw await this.saveError(response, "Could not save your changes");
       return (await response.json()) as SavedReceiptSummary;
+    }
+
+    private async saveError(response: Response, fallback: string): Promise<ReceiptSaveError> {
+      const body = (await response.json().catch(() => ({}))) as { error?: string; code?: string };
+      return new ReceiptSaveError(body.error || `${fallback} (${response.status}).`, body.code ?? null);
     }
 
     async list(): Promise<SavedReceiptSummary[]> {

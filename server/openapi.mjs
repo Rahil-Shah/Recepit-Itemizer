@@ -50,7 +50,7 @@ export const ROUTES = [
   ["get", "/gemini-config", "Model and whether a Gemini key is available", { auth: "user", tag: "Gemini" }],
   ["put", "/gemini-key", "Save a personal Gemini key (stored encrypted, never returned)", { auth: "user", tag: "Gemini" }],
   ["delete", "/gemini-key", "Remove the personal Gemini key", { auth: "user", tag: "Gemini" }],
-  ["post", "/gemini/parse", "Read a receipt photo into items, prices and totals", { auth: "user", tag: "Gemini" }],
+  ["post", "/gemini/parse", "Read a receipt photo into items checked against its printed total", { auth: "user", tag: "Gemini", body: "ParseReceipt", response: "ParsedReceipt", unprocessable: "The photo is not a receipt (code not_a_receipt), or nothing on it could be read (code unreadable_receipt)" }],
   ["post", "/items/identify", "Name abbreviated receipt lines", { auth: "user", tag: "Gemini" }],
   ["post", "/budget/categorize", "Sort a month's receipts and transactions into budget categories", { auth: "user", tag: "Gemini" }],
 
@@ -64,8 +64,8 @@ export const ROUTES = [
   ["delete", "/people/{id}", "Remove a person", { auth: "user", tag: "People", params: [idParam("id", "Person id")] }],
 
   ["get", "/receipts", "Every saved receipt, with lines, people and splits", { auth: "user", tag: "Receipts", response: { type: "array", items: ref("Receipt") } }],
-  ["post", "/receipts", "Save a receipt", { auth: "user", tag: "Receipts", body: "SaveReceipt", response: "Receipt", status: 201 }],
-  ["put", "/receipts/{id}", "Replace a saved receipt's contents", { auth: "user", tag: "Receipts", body: "SaveReceipt", response: "Receipt", params: [idParam("id", "Receipt id")] }],
+  ["post", "/receipts", "Save a receipt", { auth: "user", tag: "Receipts", body: "SaveReceipt", response: "Receipt", status: 201, unprocessable: "The photo does not show a receipt (code not_a_receipt)" }],
+  ["put", "/receipts/{id}", "Replace a saved receipt's contents", { auth: "user", tag: "Receipts", body: "SaveReceipt", response: "Receipt", params: [idParam("id", "Receipt id")], unprocessable: "The photo does not show a receipt (code not_a_receipt)" }],
   ["delete", "/receipts/{id}", "Delete a receipt", { auth: "user", tag: "Receipts", params: [idParam("id", "Receipt id")] }],
   ["get", "/receipts/{id}/image", "The receipt photo (binary)", { auth: "user", tag: "Receipts", params: [idParam("id", "Receipt id")], binary: true }],
   ["post", "/receipts/{id}/shares", "Create an expiring public link", { auth: "user", tag: "Sharing", body: "CreateShare", response: "ShareLink", status: 201, params: [idParam("id", "Receipt id")] }],
@@ -106,7 +106,7 @@ export const ROUTES = [
 ];
 
 const SCHEMAS = {
-  Error: { type: "object", properties: { error: { type: "string" } }, required: ["error"] },
+  Error: { type: "object", properties: { error: { type: "string" }, code: { type: "string", description: "Set when a caller may want to act on the reason" } }, required: ["error"] },
   Credentials: {
     type: "object",
     required: ["email", "password"],
@@ -168,7 +168,51 @@ const SCHEMAS = {
           }
         }
       },
-      imageDataUrl: { type: ["string", "null"], description: "A base64 JPEG/PNG/WebP data URL" }
+      imageDataUrl: { type: ["string", "null"], description: "A base64 JPEG/PNG/WebP data URL. Refused when it does not show a receipt." },
+      photoPass: { type: ["string", "null"], description: "From /gemini/parse. Without it the photo is checked before it is saved, which takes a few seconds." }
+    }
+  },
+  ParseReceipt: {
+    type: "object",
+    required: ["imageBase64", "mimeType"],
+    properties: {
+      imageBase64: { type: "string" },
+      mimeType: { type: "string", enum: ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"] },
+      model: { type: "string", description: "Defaults to the model in /gemini-config" }
+    }
+  },
+  ParsedReceipt: {
+    type: "object",
+    properties: {
+      storeName: { type: ["string", "null"] },
+      subtotal: { type: ["number", "null"] },
+      tax: { type: "number" },
+      total: { type: ["number", "null"] },
+      items: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            name: { type: "string" },
+            itemCode: { type: ["string", "null"] },
+            price: { type: "number", description: "As printed. Negative for money off the whole order." },
+            discount: { type: "number", description: "Taken off the price to give what was paid. 0 when a printed saving was already in the price." },
+            lowConfidence: { type: "boolean" }
+          }
+        }
+      },
+      check: {
+        type: "object",
+        description: "Whether the items and tax come to the total printed on the receipt",
+        properties: {
+          status: { type: "string", enum: ["balanced", "mismatch", "unverified", "total-only"] },
+          printedTotal: { type: ["number", "null"] },
+          itemsTotal: { type: "number" },
+          difference: { type: "number", description: "itemsTotal less printedTotal" },
+          reads: { type: "integer", description: "How many times the photo was read" }
+        }
+      },
+      photoPass: { type: "string", description: "Send with the photo to /receipts within a day to save it without another check" }
     }
   },
   CreateShare: {
@@ -392,6 +436,7 @@ function operation([method, path, summary, options]) {
   responses["400"] = { description: "The request was not valid", ...json(ref("Error")) };
   if (options.auth !== "none") responses["401"] = { description: "Not signed in", ...json(ref("Error")) };
   if (options.auth === "admin") responses["403"] = { description: "Not an admin account", ...json(ref("Error")) };
+  if (options.unprocessable) responses["422"] = { description: options.unprocessable, ...json(ref("Error")) };
   responses["429"] = { description: "Rate limited; see Retry-After", ...json(ref("Error")) };
 
   return [

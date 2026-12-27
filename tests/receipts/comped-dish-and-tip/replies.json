@@ -1,0 +1,96 @@
+[
+  {
+    "isReceipt": true,
+    "documentType": "restaurant receipt",
+    "storeName": "JUNIPER GRILL",
+    "rows": [
+      {
+        "itemCode": null,
+        "text": "Margarita Chicken",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "15.99",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": null,
+        "text": "Black Beans",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "0.00",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": null,
+        "text": "Cajun Pasta",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "17.49",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": null,
+        "text": "Smokehouse Combo",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "21.99",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": null,
+        "text": "Upgrade Loaded Mash",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "1.50",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": null,
+        "text": "Lemonade",
+        "quantity": "2 @3.99",
+        "crossedOut": null,
+        "amount": "7.98",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": null,
+        "text": "Molten Cake",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "6.79",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": null,
+        "text": "Comp - Guest Recovery",
+        "quantity": null,
+        "crossedOut": null,
+        "amount": "-6.79",
+        "kind": "discount",
+        "appliesTo": "order",
+        "lowConfidence": false
+      }
+    ],
+    "subtotal": "64.95",
+    "taxes": [
+      "5.58"
+    ],
+    "total": "70.53",
+    "tip": "12.00",
+    "amountPaid": "82.53"
+  }
+]

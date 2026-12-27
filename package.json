@@ -6,9 +6,10 @@
   "scripts": {
     "build": "prisma generate && tsc -p tsconfig.json && tsc -p tsconfig.shared.json",
     "vercel-build": "prisma generate && prisma migrate deploy && tsc -p tsconfig.json && tsc -p tsconfig.shared.json",
-    "check": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.shared.json",
+    "check": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.shared.json && tsc -p tsconfig.server.json",
     "build:tests": "tsc -p tests/tsconfig.json && tsc -p tests/tsconfig.app.json && tsc -p tests/tsconfig.shared.json && node tests/helpers/wrap-bundle.mjs",
     "test": "npm run build:tests && node --test tests/*.test.mjs",
+    "test:e2e": "tsc -p tsconfig.json && tsc -p tsconfig.shared.json && node --test tests/e2e/*.e2e.mjs",
     "prisma:generate": "prisma generate",
     "db:up": "docker compose up -d",
     "db:down": "docker compose down",
@@ -25,8 +26,11 @@
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.8",
     "@electric-sql/pglite-socket": "^0.2.11",
+    "@types/express": "^5.0.6",
+    "@types/node": "^20.19.43",
     "jsdom": "^30.1.2",
     "monocart-coverage-reports": "^2.13.1",
+    "playwright-core": "^1.63.0",
     "typescript": "^5.8.3"
   },
   "dependencies": {

@@ -2585,6 +2585,22 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
   color: var(--on-forest);
 }
 
+/* Whether the lines come to what the receipt prints as its total. */
+.total-check {
+  margin-top: 6px;
+  color: color-mix(in srgb, var(--on-forest) 82%, transparent);
+  font-size: 13px;
+}
+
+.total-check.is-off {
+  justify-self: start;
+  padding: 3px 10px;
+  border-radius: 12px;
+  background: var(--on-forest);
+  color: #8a2f08;
+  font-weight: 500;
+}
+
 .stat-label {
   color: var(--ink-3);
   font-size: 12.5px;
@@ -5333,6 +5349,18 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
   }
 }
 
+/* The smallest phones: closer together, so Log out stays on the screen. */
+@media (max-width: 380px) {
+  .appbar-actions {
+    gap: 0;
+  }
+
+  .appbar-actions .btn {
+    min-width: 36px;
+    padding: 0 8px;
+  }
+}
+
 /* ---- Touch ---- */
 /* Coarse pointers get the larger targets; the desktop keeps its rhythm. */
 @media (pointer: coarse) {
@@ -5342,6 +5370,15 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
   .txn-menu-trigger {
     width: 36px;
     height: 36px;
+  }
+
+  .theme-toggle {
+    width: 40px;
+    height: 40px;
+  }
+
+  .tab-button {
+    min-height: 40px;
   }
 
   .line-select {

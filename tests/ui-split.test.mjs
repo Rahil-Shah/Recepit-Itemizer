@@ -11,6 +11,21 @@ test.after(async () => {
   await server.close();
 });
 
+/** What the model answers for a photo: lines as printed, [text, amount, kind]. */
+const reply = (storeName, lines, figures) =>
+  JSON.stringify({
+    isReceipt: true,
+    storeName,
+    rows: lines.map(([text, amount, kind = "item", itemCode = null]) => ({ itemCode, text, quantity: null, crossedOut: null, amount, kind, appliesTo: kind === "discount" ? "order" : "item", lowConfidence: false })),
+    subtotal: null,
+    taxes: [],
+    total: null,
+    tip: null,
+    amountPaid: null,
+    ...figures
+  });
+const pickPhoto = (ui, name = "receipt.png") => ui.setFiles("#receiptImage", [ui.file(name, PNG_BYTES, "image/png")]);
+
 const rows = (ui) => ui.$$("#receiptLinesList .table-row");
 const rowFor = (ui, label) => rows(ui).find((row) => row.textContent.includes(label));
 
@@ -210,19 +225,8 @@ test("a photo is read by Gemini into lines, and a failed read offers a retry", a
   const admin = await server.admin();
   const ui = await openApp(server, { as: admin });
 
-  replies.push(
-    JSON.stringify({
-      storeName: "Costco",
-      subtotal: 7,
-      tax: 0.5,
-      total: 7.5,
-      items: [
-        { name: "KS WATER", price: 4, itemCode: "12345" },
-        { name: "BANANAS", price: 3 }
-      ]
-    })
-  );
-  ui.setFiles("#receiptImage", [ui.file("receipt.png", PNG_BYTES, "image/png")]);
+  replies.push(reply("Costco", [["KS WATER", "4.00", "item", "12345"], ["BANANAS", "3.00"]], { taxes: ["0.50"], total: "7.50" }));
+  pickPhoto(ui);
   await ui.waitFor(() => rows(ui).length === 2, { message: "the parsed lines" });
   assert.equal(ui.$("#storeNameInput").value, "Costco");
   assert.equal(ui.$("#taxInput").value, "0.5");
@@ -230,8 +234,9 @@ test("a photo is read by Gemini into lines, and a failed read offers a retry", a
   assert.ok(!ui.$("#receiptPreviewWrap").classList.contains("hidden"));
   await answerCategoryPrompts(ui);
 
-  // Upstream trouble: the photo is kept and a retry is offered.
-  replies.push(new Response("{}", { status: 503 }));
+  // Upstream trouble that outlasts the server's own retries: the photo is kept
+  // and another go is offered.
+  replies.push(new Response("{}", { status: 503 }), new Response("{}", { status: 503 }), new Response("{}", { status: 503 }));
   ui.setFiles("#receiptImage", [ui.file("again.png", PNG_BYTES, "image/png")]);
   await ui.waitFor(() => !ui.$("#retryParseButton").classList.contains("hidden"), { message: "the retry button" });
   assert.match(ui.text("#ocrStatusText"), /second try/);
@@ -241,7 +246,7 @@ test("a photo is read by Gemini into lines, and a failed read offers a retry", a
   assert.ok(ui.$("#receiptPreviewWrap").classList.contains("hidden"));
 
   // Drag and drop goes the same way.
-  replies.push(JSON.stringify({ storeName: "Dropped", items: [{ name: "THING", price: 1 }] }));
+  replies.push(reply("Dropped", [["THING", "1.00"]], { total: "1.00" }));
   const drop = new ui.window.Event("drop", { bubbles: true, cancelable: true });
   drop.dataTransfer = { files: [ui.file("dropped.png", PNG_BYTES, "image/png")] };
   ui.$("#dropzone").dispatchEvent(new ui.window.Event("dragover", { bubbles: true, cancelable: true }));
@@ -256,6 +261,88 @@ test("a photo is read by Gemini into lines, and a failed read offers a retry", a
   // The camera is not available here, so it falls back to the file picker.
   ui.click("#openCameraButton");
   await ui.waitFor(() => /Camera/.test(ui.text("#ocrStatusText")), { message: "the camera fallback" });
+});
+
+test("the lines are checked against the receipt's own total, for as long as they are on screen", async () => {
+  const admin = await server.admin();
+  const ui = await openApp(server, { as: admin });
+  assert.ok(ui.$("#receiptTotalCheck").classList.contains("hidden"));
+
+  // One discount belongs to an item, one to the whole order.
+  replies.push(
+    reply("Target", [["ALANI", "22.59", "item", "1937492"], ["/ 1937492", "6.00-"], ["EGGS", "2.41"], ["10% off Storewide", "2.90-", "discount"]], { taxes: ["1.00"], total: "17.10" })
+  );
+  pickPhoto(ui);
+  await ui.waitFor(() => rows(ui).length === 3, { message: "the parsed lines" });
+  assert.match(rowFor(ui, "Alani").textContent, /was \$22\.59, -\$6\.00 discount/);
+  assert.ok(rowFor(ui, "10% Off Storewide"));
+  assert.equal(ui.text("#receiptTotal"), "$17.10");
+  assert.equal(ui.text("#receiptTotalCheck"), "Matches the receipt");
+
+  ui.type("#taxInput", "3.00");
+  assert.equal(ui.text("#receiptTotalCheck"), "$2.00 over the $17.10 on the receipt");
+  assert.ok(ui.$("#receiptTotalCheck").classList.contains("is-off"));
+  ui.type("#taxInput", "1.00");
+
+  // The text beside the photo says the same thing, so itemizing it changes nothing.
+  ui.click("#parseButton");
+  assert.equal(rows(ui).length, 3);
+  assert.equal(ui.text("#receiptTotal"), "$17.10");
+  assert.equal(ui.text("#receiptTotalCheck"), "Matches the receipt");
+
+  ui.click("#clearImageButton");
+  assert.ok(ui.$("#receiptTotalCheck").classList.contains("hidden"));
+
+  // Three reads that never add up: the lines are shown, and said to be wrong.
+  const wrong = () => reply("Store", [["MILK", "4.00"]], { total: "5.00" });
+  replies.push(wrong(), wrong(), wrong());
+  pickPhoto(ui);
+  await ui.waitFor(() => /don't add up/.test(ui.text("#ocrStatusText")), { message: "the warning" });
+  assert.equal(ui.text("#receiptTotalCheck"), "$1.00 under the $5.00 on the receipt");
+
+  const slip = reply("Cafe", [], { taxes: ["0.83"], total: "15.73" });
+  replies.push(slip, slip);
+  pickPhoto(ui);
+  await ui.waitFor(() => /a total but no items/.test(ui.text("#ocrStatusText")), { message: "the card slip" });
+  assert.equal(ui.text("#receiptTotal"), "$15.73");
+});
+
+test("a photo that is not a receipt is turned away, and cannot be saved", async () => {
+  const user = await server.signUp();
+  await user.put("/api/gemini-key", { apiKey: "AIza" + "x".repeat(35) });
+  const ui = await openApp(server, { as: user });
+  const saved = async () => (await user.get("/api/receipts")).body;
+
+  // Lines typed first, then a photo of something else.
+  ui.type("#receiptText", "Milk 4.00");
+  ui.click("#parseButton");
+  replies.push(JSON.stringify({ isReceipt: false, documentType: "a cat", rows: [], taxes: [] }));
+  pickPhoto(ui, "cat.png");
+  // Nothing can be saved with a photo that is still being looked at.
+  ui.click("#saveReceiptButton");
+  assert.match(ui.text("#saveStatus"), /Wait for the photo/);
+  await ui.waitFor(() => /doesn't look like a receipt/.test(ui.text("#ocrStatusText")), { message: "the refusal" });
+  assert.ok(ui.$("#receiptPreviewWrap").classList.contains("hidden"));
+  assert.ok(ui.$("#retryParseButton").classList.contains("hidden"), "the same photo would be refused again");
+  assert.equal(rows(ui).length, 1, "the typed line stays");
+  ui.click("#saveReceiptButton");
+  await ui.waitFor(() => /^Saved to history\.$/.test(ui.text("#saveStatus")), { message: "the save without a photo" });
+  assert.equal((await saved())[0].hasImage, false);
+
+  // Gemini was down when the photo was picked, so it was never looked at. The
+  // save looks.
+  replies.push(new Response("{}", { status: 400 }));
+  pickPhoto(ui, "cat.png");
+  await ui.waitFor(() => /Receipt parsing failed/.test(ui.text("#ocrStatusText")), { message: "the failed read" });
+  assert.ok(!ui.$("#receiptPreviewWrap").classList.contains("hidden"));
+  replies.push(JSON.stringify({ isReceipt: false, documentType: "a cat" }));
+  ui.click("#saveReceiptButton");
+  await ui.waitFor(() => /so it was removed/.test(ui.text("#saveStatus")), { message: "the refused save" });
+  assert.ok(ui.$("#receiptPreviewWrap").classList.contains("hidden"));
+  assert.equal((await saved()).length, 1);
+  ui.click("#saveReceiptButton");
+  await ui.waitFor(async () => (await saved()).length === 2, { message: "the second save" });
+  assert.ok((await saved()).every((receipt) => !receipt.hasImage));
 });
 
 test("without a Gemini key, a photo sends you to Settings", async () => {

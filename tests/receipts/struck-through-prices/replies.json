@@ -1,0 +1,36 @@
+[
+  {
+    "isReceipt": true,
+    "documentType": "order summary",
+    "storeName": "Clay Oven Kitchen",
+    "rows": [
+      {
+        "itemCode": null,
+        "text": "Spicy Chicken Sandwich",
+        "quantity": "2",
+        "crossedOut": "$14.58",
+        "amount": "$7.29",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      },
+      {
+        "itemCode": null,
+        "text": "Spicy Wrap",
+        "quantity": "2",
+        "crossedOut": "$9.98",
+        "amount": "$4.99",
+        "kind": "item",
+        "appliesTo": "item",
+        "lowConfidence": false
+      }
+    ],
+    "subtotal": "$12.28",
+    "taxes": [
+      "$0.99"
+    ],
+    "total": "$13.27",
+    "tip": null,
+    "amountPaid": null
+  }
+]

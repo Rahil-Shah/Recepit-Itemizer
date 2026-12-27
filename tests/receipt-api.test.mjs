@@ -52,7 +52,7 @@ test("update escapes the receipt id into the path", async () => {
 test("a refused update throws with the server's reason", async () => {
   const { service } = makeService({ ok: false, status: 404, json: { error: "Receipt not found." } });
 
-  await assert.rejects(service.update("gone", payload), /Update failed \(404\).*Receipt not found/);
+  await assert.rejects(service.update("gone", payload), /^ReceiptSaveError: Receipt not found\.$/);
 });
 
 test("createShare posts how long the link lasts and whether it can edit", async () => {

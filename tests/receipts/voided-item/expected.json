@@ -1,0 +1,14 @@
+{
+  "shows": "An item rung up three times and voided once.",
+  "storeName": "Harbor Mart",
+  "tax": 1.68,
+  "total": 24.97,
+  "lines": [
+    ["PENNE 16", 1.24],
+    ["GAR ALFREDO", 2.48],
+    ["BATH RUG", 4.92],
+    ["BATH RUG", 4.92],
+    ["CANDLE", 4.97],
+    ["LIP CARE", 4.76]
+  ]
+}

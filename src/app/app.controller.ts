@@ -85,7 +85,6 @@ namespace ReceiptRing.App {
     private receiptCategory: Domain.ReceiptCategory = "Groceries";
     private cameraStream: MediaStream | null = null;
     private isPromptingForCategories = false;
-    private reviewTimer: number | null = null;
     private bankTransactions: Services.BankTransaction[] = [];
     private bankConnections: Services.BankConnection[] = [];
     private monthlySpend: Services.MonthlySpend[] = [];
@@ -99,6 +98,11 @@ namespace ReceiptRing.App {
     // promise is what's held here: a save that lands first waits for it instead
     // of storing the receipt without its image.
     private receiptImage: Promise<string | null> | null = null;
+    // What reading that photo handed back, sent along when it is saved.
+    private photoPass: string | null = null;
+    // The total printed on the receipt being split, when it is known. The lines
+    // are checked against it for as long as they are on screen.
+    private printedTotal: number | null = null;
     // The saved receipt the workspace was opened from, while it is being
     // edited. Saving then updates that receipt instead of filing a new one.
     private editingReceipt: Services.SavedReceiptSummary | null = null;
@@ -205,7 +209,10 @@ namespace ReceiptRing.App {
         this.elements.receiptImage.click();
       });
       this.elements.receiptImage.addEventListener("change", () => this.handleImageInput());
-      this.elements.clearImageButton.addEventListener("click", () => this.clearImage());
+      this.elements.clearImageButton.addEventListener("click", () => {
+        this.clearImage();
+        this.render();
+      });
       this.elements.retryParseButton.addEventListener("click", () => void this.retryParse());
       this.elements.parseButton.addEventListener("click", () => this.itemizeReceiptText());
       this.elements.clearButton.addEventListener("click", () => this.clearReceipt());
@@ -415,6 +422,7 @@ namespace ReceiptRing.App {
     private loadSample(): void {
       this.elements.receiptText.value = Config.SAMPLE_RECEIPT;
       this.setItemsFromParse(this.parserService.parse(Config.SAMPLE_RECEIPT));
+      this.printedTotal = null;
       this.render();
       void this.reviewAmbiguousItems();
     }
@@ -437,23 +445,30 @@ namespace ReceiptRing.App {
       }
     }
 
-    private clearImage(): void {
+    /** Takes the photo away and leaves the lines alone. */
+    private dropPhoto(): void {
       this.imagePreviewService.clear(
         this.elements.receiptImage,
         this.elements.receiptPreview,
         this.elements.receiptPreviewWrap
       );
-      this.receiptLines = [];
-      this.assignments = [];
-      this.lineModes.clear();
-      this.identifications.clear();
-      this.lineSelectionService.clear();
       this.receiptImage = null;
+      this.photoPass = null;
       // Removing the photo has to drop the retry with it. Otherwise "Try
       // again" would re-upload an image the user had deliberately taken away,
       // which is the app overruling them about their own receipt.
       this.failedParseFile = null;
       this.resetRetryBackoff();
+    }
+
+    private clearImage(): void {
+      this.dropPhoto();
+      this.receiptLines = [];
+      this.assignments = [];
+      this.lineModes.clear();
+      this.identifications.clear();
+      this.lineSelectionService.clear();
+      this.printedTotal = null;
       this.hideOcrStatus();
       // The lines are gone, so there is nothing left to save back to the
       // receipt that was open.
@@ -483,7 +498,9 @@ namespace ReceiptRing.App {
     }
 
     private itemizeReceiptText(): void {
-      this.setItemsFromParse(this.parserService.parse(this.elements.receiptText.value));
+      const text = this.elements.receiptText.value;
+      this.setItemsFromParse(this.parserService.parse(text));
+      this.printedTotal = this.parserService.parsePrintedTotal(text);
       this.render();
     }
 
@@ -911,6 +928,28 @@ namespace ReceiptRing.App {
       const itemSum = this.getSubtotal();
       const grandTotal = itemSum + this.getTaxAmount();
       this.elements.receiptTotal.textContent = this.currencyFormatService.format(grandTotal);
+      this.renderTotalCheck(grandTotal);
+    }
+
+    /** Says whether the lines on screen come to what the receipt printed. */
+    private renderTotalCheck(grandTotal: number): void {
+      const element = this.elements.receiptTotalCheck;
+      const known = this.printedTotal !== null && this.receiptLines.length > 0;
+      element.classList.toggle("hidden", !known);
+      if (this.printedTotal === null || !known) {
+        element.textContent = "";
+        return;
+      }
+
+      const cents = Math.round(grandTotal * 100) - Math.round(this.printedTotal * 100);
+      const format = (amount: number) => this.currencyFormatService.format(amount);
+      const message =
+        cents === 0
+          ? "Matches the receipt"
+          : `${format(Math.abs(cents) / 100)} ${cents > 0 ? "over" : "under"} the ${format(this.printedTotal)} on the receipt`;
+      element.classList.toggle("is-off", cents !== 0);
+      // Only when it changes, so a screen reader is not told the same twice.
+      if (element.textContent !== message) element.textContent = message;
     }
 
     private async extractAndItemizeReceipt(file: File): Promise<void> {
@@ -941,18 +980,29 @@ namespace ReceiptRing.App {
         // the parse route sits behind a request-size cap (4.5 MB on Vercel).
         const image = await this.receiptImageService.toParseImage(file);
         const result = await this.geminiService.parseReceiptImage(image, model);
-
-        // Log the JSON output in the terminal/console when putting a photo
-        console.log("Gemini parsed receipt output:", result);
-
         this.applyParsedReceiptJson(result);
+        this.photoPass = result.photoPass ?? null;
 
         this.failedParseFile = null;
         this.resetRetryBackoff();
-        this.setOcrStatus(`Found ${this.receiptLines.length} lines via Gemini`);
-        window.setTimeout(() => this.hideOcrStatus(), 1600);
+        const status = result.check?.status;
+        if (status === "mismatch") {
+          this.setOcrStatus("These lines don't add up to the receipt's total, so one was probably misread. Check them against the photo.");
+        } else if (status === "total-only") {
+          this.setOcrStatus("This receipt shows a total but no items, so it was added as one line.");
+        } else {
+          this.setOcrStatus(`Found ${this.receiptLines.length} lines via Gemini`);
+          window.setTimeout(() => this.hideOcrStatus(), 1600);
+        }
       } catch (error) {
         console.error("Gemini receipt parsing failed:", error);
+        if (error instanceof Services.ReceiptParseError && error.code === Services.NOT_A_RECEIPT) {
+          // Not kept, so it cannot be saved by pressing the button next to it.
+          // Lines already on screen came from somewhere else and stay.
+          this.dropPhoto();
+          this.setOcrStatus(`${error.message} It wasn't added. Choose a photo that shows the receipt.`);
+          return;
+        }
         const message = error instanceof Error ? error.message : "Could not extract text from this receipt.";
         // Only hold the photo when another attempt could plausibly work. A
         // rejected image type or a missing key will fail identically forever,
@@ -984,7 +1034,7 @@ namespace ReceiptRing.App {
      * flow, so both end up building identical receipt lines from identical
      * input.
      */
-    private applyParsedReceiptJson(result: any): void {
+    private applyParsedReceiptJson(result: Services.ParsedReceipt): void {
       const storeName = result.storeName || "";
       const subtotal = typeof result.subtotal === "number" ? result.subtotal : null;
       const tax = typeof result.tax === "number" ? result.tax : null;
@@ -997,21 +1047,23 @@ namespace ReceiptRing.App {
       const purchaseItems: Domain.PurchaseItem[] = [];
 
       if (Array.isArray(result.items)) {
-        result.items.forEach((item: any) => {
+        result.items.forEach((item) => {
           const label = this.toTitleCase(item.name || "Unknown Item");
           const itemCode = typeof item.itemCode === "string" ? item.itemCode.trim() : "";
           const price = typeof item.price === "number" ? item.price : Number(item.price) || 0;
           const discount = typeof item.discount === "number" ? item.discount : Number(item.discount) || 0;
-          const finalAmount = Math.max(0, price - discount);
+          // Money off the whole order is a line of its own, below zero. An
+          // item's discount can bring it down to nothing, never past it.
+          const finalAmount = price < 0 ? price : Math.max(0, price - discount);
+          const printedAmount = `${finalAmount < 0 ? "-" : ""}$${Math.abs(finalAmount).toFixed(2)}`;
           const lowConfidence = !!item.lowConfidence;
 
           let itemLabel = label;
           if (discount > 0.01) {
-            itemLabel += ` (was $${price.toFixed(2)}, ${discount > 0 ? "-" : ""}$${Math.abs(discount).toFixed(2)} discount)`;
-            formattedText += `- ${itemLabel}: $${finalAmount.toFixed(2)}${lowConfidence ? " (low confidence)" : ""}\n`;
-          } else {
-            formattedText += `- ${label}: $${finalAmount.toFixed(2)}${lowConfidence ? " (low confidence)" : ""}\n`;
+            itemLabel += ` (was $${price.toFixed(2)}, -$${discount.toFixed(2)} discount)`;
           }
+          // Written so that "Itemize" reads back the same lines: the amount last.
+          formattedText += `- ${itemLabel}: ${printedAmount}\n`;
 
           const categorization = this.categorizationService.categorize(label);
 
@@ -1032,6 +1084,7 @@ namespace ReceiptRing.App {
 
       this.elements.receiptText.value = formattedText;
       this.setItemsFromParse(purchaseItems);
+      this.printedTotal = (result.check ? result.check.printedTotal : total) || null;
       this.setSaveStatus("");
       this.render();
     }
@@ -1398,6 +1451,7 @@ namespace ReceiptRing.App {
       // Start shrinking the photo now so it is ready by the time the parse
       // finishes and the receipt can be saved with it.
       this.receiptImage = this.receiptImageService.toStorableDataUrl(file);
+      this.photoPass = null;
       void this.extractAndItemizeReceipt(file);
     }
 
@@ -1559,6 +1613,11 @@ namespace ReceiptRing.App {
         this.setSaveStatus("Add receipt lines before saving.", true);
         return;
       }
+      // The lines on screen are not this photo's until it has been read.
+      if (this.isParsing) {
+        this.setSaveStatus("Wait for the photo to finish reading, then save.", true);
+        return;
+      }
 
       UI.setBusy(this.elements.saveReceiptButton, true);
       this.setSaveStatus("Saving...");
@@ -1590,6 +1649,12 @@ namespace ReceiptRing.App {
           this.savedSnapshot = snapshot;
         }
       } catch (error) {
+        if (error instanceof Services.ReceiptSaveError && error.code === Services.NOT_A_RECEIPT) {
+          this.dropPhoto();
+          this.hideOcrStatus();
+          this.setSaveStatus("That photo doesn't look like a receipt, so it was removed. Save again to keep the receipt without it.", true);
+          return;
+        }
         const message = error instanceof Error ? error.message : "Could not save receipt.";
         this.setSaveStatus(message, true);
       } finally {
@@ -1632,7 +1697,8 @@ namespace ReceiptRing.App {
           mode: assignment.mode,
           value: assignment.value
         })),
-        imageDataUrl
+        imageDataUrl,
+        photoPass: imageDataUrl ? this.photoPass : null
       };
     }
 
@@ -2746,17 +2812,6 @@ namespace ReceiptRing.App {
       }
     }
 
-    private scheduleCategoryReview(): void {
-      if (this.reviewTimer !== null) {
-        window.clearTimeout(this.reviewTimer);
-      }
-
-      this.reviewTimer = window.setTimeout(() => {
-        this.reviewTimer = null;
-        void this.reviewAmbiguousItems();
-      }, 650);
-    }
-
     private async reviewAmbiguousItems(): Promise<void> {
       if (this.isPromptingForCategories) return;
 
@@ -2956,14 +3011,7 @@ namespace ReceiptRing.App {
             )
         );
         const fileName = this.dataExportService.fileName(exportedAt);
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = fileName;
-        document.body.append(link);
-        link.click();
-        link.remove();
-        window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+        this.saveFile(blob, fileName);
         this.notificationService.success(`Downloaded ${fileName}.`);
       } catch (error) {
         this.notificationService.error(error instanceof Error ? error.message : "Could not export your data.");
@@ -3008,14 +3056,7 @@ namespace ReceiptRing.App {
           now
         );
         const fileName = this.adminBackupService.fileName(now);
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = fileName;
-        document.body.append(link);
-        link.click();
-        link.remove();
-        window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+        this.saveFile(blob, fileName);
         this.notificationService.success(`Downloaded ${fileName}.`);
       } catch (error) {
         this.notificationService.error(error instanceof Error ? error.message : "The backup failed.");
@@ -3026,20 +3067,26 @@ namespace ReceiptRing.App {
       }
     }
 
+    /** Hands a file to the browser to download. */
+    private saveFile(blob: Blob, fileName: string): void {
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = fileName;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      // Give the browser a moment to start the download before the URL goes.
+      window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    }
+
     // Admin only: everything spent, as a CSV, not just education expenses.
     private async downloadSpendingExport(): Promise<void> {
       const button = this.elements.spendingExportButton;
       UI.setBusy(button, true);
       try {
         const { blob, fileName } = await this.educationExportApiService.downloadSpending();
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = fileName;
-        document.body.append(link);
-        link.click();
-        link.remove();
-        window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+        this.saveFile(blob, fileName);
         this.notificationService.success(`Downloaded ${fileName}.`);
       } catch (error) {
         this.notificationService.error(error instanceof Error ? error.message : "Export failed.");
@@ -3072,15 +3119,7 @@ namespace ReceiptRing.App {
       this.exportAbort = abort;
       try {
         const { blob, fileName } = await this.educationExportApiService.download(period, format, abort.signal);
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = fileName;
-        document.body.append(link);
-        link.click();
-        link.remove();
-        // Give the browser a moment to start the download before the URL goes.
-        window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+        this.saveFile(blob, fileName);
         this.rememberExportFormat(format);
         // Finished, so closing is not a cancellation.
         this.exportAbort = null;

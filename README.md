@@ -30,7 +30,8 @@ To use the advanced AI features of Gemini for parsing receipt items, the applica
 
 ## 🚀 Key Features
 
-- **AI Receipt Parsing**: Sends the receipt photo to the Gemini 3.5 Flash Lite API to reliably extract items, prices, discounts, and totals.
+- **AI Receipt Parsing**: Gemini copies out what a receipt prints, and the server works out what it means by checking the lines against the printed total, so a discount comes off the right item once, however the store prints it. If the lines don't add up, the photo is read again. The split shows whether it matches the receipt, or by how much it is off. See [How a receipt is read](#how-a-receipt-is-read).
+- **Only receipts are kept**: a photo that isn't of a receipt is turned away, and can't be saved with one.
 - **Multiple Assignment Modes**:
   - **Split Evenly**: Distribute the cost of items equally among selected people.
   - **Split by Percentage**: Allocate item shares based on custom percentages.
@@ -441,6 +442,7 @@ Postgres does.
    | `MAX_USERS`, `MAX_RECEIPTS_PER_USER` | optional: both default to 20, and only matter when sign-up is open |
    | `AUTH_SESSION_SECRET`, `TOKEN_ENCRYPTION_KEY` | generated as described above |
    | `GEMINI_API_KEY`, `GEMINI_MODEL` | your Gemini key (or save one in Settings after signing in) and the model |
+   | `GEMINI_ESCALATION_MODEL` | optional: the model used when that one is busy or keeps misreading a receipt. Defaults to `gemini-3.5-flash` |
    | `PUBLIC_URL` | optional: your app's address, if the MCP connector reports a mismatched one (see [Connecting Claude](#-connecting-claude-mcp)) |
    | `PLAID_ENV`, `PLAID_CLIENT_ID`, `PLAID_SECRET` | optional, for bank import |
 
@@ -528,9 +530,10 @@ things decide whether it is lossless:
 | `npm run db:migrate` | Create & apply a migration (development) |
 | `npm run db:deploy` | Apply existing migrations (production) |
 | `npm run build` | Generate the Prisma client and compile the TypeScript frontend to `public/app.js` and the share link's page to `public/shared.js` |
-| `npm run check` | Typecheck the frontend without emitting |
+| `npm run check` | Typecheck the frontend, and the server files marked `// @ts-check`, without emitting |
 | `npm test` | Build the test bundles and run every test (unit, API routes, and UI) |
-| `npm run coverage` | The same, with coverage of `src/` and `server/`; fails under 80% of lines |
+| `npm run test:e2e` | Take the example receipts through the app in a real browser (Chrome) |
+| `npm run coverage` | `npm test`, with coverage of `src/` and `server/`; fails under 80% of lines |
 | `npm run dev` | Run the server with `--watch` for reloads |
 | `npm run start` | Build the frontend and start the server |
 | `npm run vercel-build` | What Vercel runs on deploy: generate the client, `migrate deploy`, compile |
@@ -543,6 +546,22 @@ tests open `public/index.html` and the app compiled from `src/` (and `public/sha
 bundle) in jsdom, pointed at that same test server. Gemini and Plaid are stubbed. `npm run coverage` reports against the TypeScript and server
 sources, counting files no test loads as zero, and CI (`.github/workflows/test.yml`) runs it on every
 push and pull request.
+
+`npm run test:e2e` takes the photos in [`tests/receipts`](tests/receipts) through the whole app: picked
+in a real browser, read by the server, shown, saved, and compared with what each receipt says. The
+account and database are made for the run. Gemini's answers are recorded, so it needs no key. To have
+Gemini read the photos for real:
+
+```bash
+E2E_GEMINI=live GEMINI_API_KEY=your_key npm run test:e2e
+```
+
+It also opens the app on three phone sizes, and checks that dark mode works there and that nothing in the
+header or on a tab runs off the screen.
+
+CI runs both, as `e2e` and `e2e-live`. The live one needs a `GEMINI_API_KEY` repository secret
+(**Settings → Secrets and variables → Actions**) and fails without it. A key of its own is best, so
+tests don't use up the app's quota.
 
 ---
 
@@ -579,7 +598,7 @@ Three things in the app matter for liability and are worth keeping:
 ## ⚙️ How It Works
 
 1. **Upload or Capture**: Upload a receipt image file or use the built-in camera function to capture one.
-2. **Parse**: The image is sent to the Gemini API, which returns the structured line items, discounts, and totals.
+2. **Parse**: The photo is read into items, discounts and tax that add up to the receipt's total (see below).
 3. **Itemize**: You can also paste raw receipt text and click **Itemize receipt** to detect lines locally.
 4. **Add People**: Enter names of individuals to add them to the splitting roster.
 5. **Identify** (optional): Click **Identify items** to turn abbreviated line
@@ -588,3 +607,18 @@ Three things in the app matter for liability and are worth keeping:
    batch bar's **Identify** does just those.
 6. **Assign**: Open a line's dropdown to assign it, or tick several lines and click a name in the batch bar to assign them all at once.
 7. **Settle Up**: Review individual totals under the **Split** panel including taxes.
+
+### How a receipt is read
+
+Stores print the same thing and mean opposites. Costco's `6.00-` under an item still has to come off
+its price; Fry's `YOUR SAVINGS 4.00` already has. Looking at the line can't settle it, but the receipt's
+total can.
+
+1. **Copy** (`server/receipt-reader.mjs`): the model is asked only what is printed, line by line, minus
+   signs included. It does no arithmetic.
+2. **Work it out** (`server/receipt-reconcile.mjs`): each line that could mean more than one thing
+   (discounts, "you saved" notes, voids, coupons) is tried each way, and the likeliest combination that
+   comes to the printed total, to the cent, is used.
+3. **Look again**: if none does, something was misread. The photo goes back with the size of the gap and
+   the lines most likely to blame, then once more to a stronger model. If it still doesn't add up, the
+   closest reading is shown, marked with how far off it is.

@@ -45,6 +45,25 @@ test("handles thousands separators and negative amounts", () => {
   assert.equal(items[1].amount, -5);
 });
 
+test("a minus printed after the amount counts, and a bare discount comes off the line above", () => {
+  const parser = makeParser();
+  const items = parser.parse("1937492 ALANI W BREW 22.59\n0000388735 / 1937492 6.00-E\nBANANAS 1.49\n10% off Storewide $2.90 -");
+  assert.deepEqual(items.map((item) => [item.label, item.amount]), [["Alani W Brew", 16.59], ["Bananas", 1.49], ["10% Off Storewide", -2.9]]);
+});
+
+test("reads back the list the app writes out for a photo", () => {
+  const parser = makeParser();
+  const text = "Store: Target\n\nItems:\n- Alani (was $22.59, -$6.00 discount): $16.59\n- Storewide: -$2.90\n\nSubtotal: $13.69\nTax: $1.00\nTotal: $14.69";
+  assert.deepEqual(parser.parse(text).map((item) => [item.label, item.amount]), [["Alani (was $22.59, -$6.00 Discount)", 16.59], ["Storewide", -2.9]]);
+  assert.equal(parser.parsePrintedTotal(text), 14.69);
+});
+
+test("finds the printed total, and only that", () => {
+  const parser = makeParser();
+  assert.equal(parser.parsePrintedTotal("Milk 4.00\nSubtotal 4.00\nTOTAL $1,204.34\nTotal savings"), 1204.34);
+  assert.equal(parser.parsePrintedTotal("Milk 4.00\nSubtotal 4.00"), null);
+});
+
 test("drops lines without an amount or with a zero amount", () => {
   const parser = makeParser();
   const items = parser.parse("Store 123 Main St\nFreebie 0.00\nBread 2.50");

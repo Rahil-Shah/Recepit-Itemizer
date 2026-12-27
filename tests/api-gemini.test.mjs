@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { startTestServer, stubGemini, createFakePlaid } from "./helpers/test-server.mjs";
+import { isPhotoPassValid } from "../server/receipt-photo.mjs";
+import { READ_SCHEMA } from "../server/receipt-reader.mjs";
 
 const server = await startTestServer({}, { plaid: createFakePlaid() });
 test.after(() => server.close());
@@ -38,7 +40,12 @@ test("config reports the shared key to admins only, and a personal key once save
   assert.equal((await admin.get("/api/gemini-config")).body.hasServerKey, true);
 });
 
-test("parse: no key, bad input, then a reconciled receipt", async () => {
+const photo = { imageBase64: JPEG_BASE64, mimeType: "image/jpeg" };
+const printed = (text, amount, extra = {}) => ({ itemCode: null, text, quantity: null, crossedOut: null, amount, kind: "item", appliesTo: "item", lowConfidence: false, ...extra });
+const costco = (rows, total) =>
+  JSON.stringify({ isReceipt: true, documentType: "store receipt", storeName: "Costco", rows, subtotal: null, taxes: ["1.00"], total, tip: null, amountPaid: null });
+
+test("parse: no key, bad input, then a receipt that adds up", async () => {
   const user = await server.signUp();
   const noKey = await user.post("/api/gemini/parse", { imageBase64: JPEG_BASE64, mimeType: "image/jpeg" });
   assert.equal(noKey.status, 503);
@@ -49,30 +56,87 @@ test("parse: no key, bad input, then a reconciled receipt", async () => {
   assert.equal((await admin.post("/api/gemini/parse", { imageBase64: "x", mimeType: "image/jpeg", model: "../evil" })).status, 400);
 
   replies.push(
-    JSON.stringify({
-      storeName: "Costco",
-      subtotal: 9,
-      tax: 1,
-      total: 10,
-      items: [
-        { name: "MILK", price: 4, discount: 1, itemCode: "12345" },
-        { name: "EGGS", price: 5, discount: 0, itemCode: "x1" }
-      ]
-    })
+    costco([printed("MILK", "4.00", { itemCode: "12345" }), printed("/ 12345", "1.00-", { itemCode: "0000388735" }), printed("EGGS", "5.00", { itemCode: "x1" })], "9.00")
   );
   const parsed = await admin.post("/api/v1/gemini/parse", { imageBase64: JPEG_BASE64, mimeType: "image/jpeg" });
   assert.equal(parsed.status, 200, JSON.stringify(parsed.body));
   assert.equal(parsed.body.storeName, "Costco");
-  assert.equal(parsed.body.items[0].itemCode, "12345");
-  assert.equal(parsed.body.items[1].itemCode, null);
+  assert.deepEqual(parsed.body.items, [
+    { name: "MILK", itemCode: "12345", price: 4, discount: 1, lowConfidence: false },
+    { name: "EGGS", itemCode: null, price: 5, discount: 0, lowConfidence: false }
+  ]);
+  assert.deepEqual(parsed.body.check, { status: "balanced", printedTotal: 9, itemsTotal: 9, difference: 0, reads: 1 });
+  assert.ok(isPhotoPassValid(parsed.body.photoPass, admin.user.id));
+
+  const { url, body } = seen.at(-1);
   // The key travels in a header, never in the URL.
-  assert.ok(!seen.at(-1).url.includes("key="));
+  assert.ok(!url.includes("key="));
+  assert.equal(body.generationConfig.responseMimeType, "application/json");
+  assert.deepEqual(body.generationConfig.responseSchema, READ_SCHEMA);
+  assert.equal(body.generationConfig.temperature, 0);
+  assert.equal(body.contents[0].parts[1].inlineData.data, JPEG_BASE64);
+});
 
-  replies.push(new Response(JSON.stringify({ error: { message: "quota" } }), { status: 429 }));
-  assert.equal((await admin.post("/api/gemini/parse", { imageBase64: JPEG_BASE64, mimeType: "image/jpeg" })).status, 502);
+test("parse: one that does not add up is read again, and the misreading is not what comes back", async () => {
+  const admin = await server.admin();
+  const before = seen.length;
+  replies.push(costco([printed("MILK", "4.00"), printed("EGGS", "8.00")], "10.00"), costco([printed("MILK", "4.00"), printed("EGGS", "5.00")], "10.00"));
+  const parsed = await admin.post("/api/gemini/parse", photo);
+  assert.equal(parsed.body.check.status, "balanced");
+  assert.equal(parsed.body.check.reads, 2);
+  assert.equal(parsed.body.items[1].price, 5);
+  assert.match(seen[before + 1].body.contents[0].parts[0].text, /does not add up/);
+});
 
-  replies.push("this is not json");
-  assert.equal((await admin.post("/api/gemini/parse", { imageBase64: JPEG_BASE64, mimeType: "image/jpeg" })).status, 502);
+test("parse: a photo that is not a receipt, and a receipt nothing can be read from", async () => {
+  const admin = await server.admin();
+  replies.push(JSON.stringify({ isReceipt: false, documentType: "a cat", storeName: null, rows: [], taxes: [] }));
+  const cat = await admin.post("/api/gemini/parse", photo);
+  assert.equal(cat.status, 422);
+  assert.equal(cat.body.code, "not_a_receipt");
+  assert.equal(cat.body.photoPass, undefined);
+
+  const blank = JSON.stringify({ isReceipt: true, documentType: "store receipt", rows: [], taxes: [] });
+  replies.push(blank, blank, blank);
+  const faded = await admin.post("/api/gemini/parse", photo);
+  assert.equal(faded.status, 422);
+  assert.equal(faded.body.code, "unreadable_receipt");
+});
+
+test("parse: a busy model gives way to the other one, and a dead end is reported", async () => {
+  const admin = await server.admin();
+  const model = (call) => /models\/([^:]+):/.exec(call.url)[1];
+  const failure = (status, message) => new Response(JSON.stringify({ error: { message } }), { status });
+
+  let before = seen.length;
+  replies.push(failure(503, "busy"), costco([printed("MILK", "4.00")], "5.00"));
+  assert.equal((await admin.post("/api/gemini/parse", photo)).body.check.status, "balanced");
+  assert.deepEqual(seen.slice(before).map(model), ["gemini-3.5-flash-lite", "gemini-3.5-flash"]);
+
+  // A key that cannot use the other model goes on with its own.
+  before = seen.length;
+  replies.push(failure(503, "busy"), failure(404, "no such model"), costco([printed("MILK", "4.00")], "5.00"));
+  assert.equal((await admin.post("/api/gemini/parse", photo)).status, 200);
+  assert.deepEqual(seen.slice(before).map(model), ["gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-3.5-flash-lite"]);
+
+  replies.push(failure(429, "quota"), failure(429, "quota"), failure(429, "quota"));
+  const quota = await admin.post("/api/gemini/parse", photo);
+  assert.equal(quota.status, 502);
+  assert.match(quota.body.error, /429 - quota/);
+
+  before = seen.length;
+  replies.push(failure(400, "bad image"));
+  assert.equal((await admin.post("/api/gemini/parse", photo)).status, 400);
+  assert.equal(seen.length, before + 1, "a refusal is not worth repeating");
+
+  replies.push("this is not json", "nor this", "nor this");
+  assert.equal((await admin.post("/api/gemini/parse", photo)).status, 502);
+
+  const stuck = () => {
+    throw Object.assign(new Error("timed out"), { name: "TimeoutError" });
+  };
+  replies.push(stuck, stuck, stuck);
+  assert.equal((await admin.post("/api/gemini/parse", photo)).status, 504);
 });
 
 test("a saved key that can no longer be decrypted asks to be re-entered", async () => {

@@ -1,8 +1,8 @@
-// Server-side Gemini proxy.
+// The server's side of Gemini: whose key to use, and how to call it. Reading a
+// receipt with it is server/receipt-parse.mjs.
 //
 // Gemini API keys are secrets and must NEVER be sent to the browser. The client
-// uploads the receipt image here and the server calls Gemini with a key it
-// holds. A user may supply their own key (stored encrypted at rest, keyed to
+// uploads the receipt image and the server calls Gemini with a key it holds. A user may supply their own key (stored encrypted at rest, keyed to
 // their account); when they haven't, the shared key from process env is used.
 // Either way the key stays server-side.
 
@@ -22,134 +22,12 @@ const MODEL_RE = /^[A-Za-z0-9._-]+$/;
 // and cap the length to bound abuse without guessing an exact size.
 const API_KEY_RE = /^[A-Za-z0-9._-]{20,512}$/;
 const DEFAULT_MODEL = "gemini-3.5-flash-lite";
-// Formats Gemini accepts for inline image data. An open /^image\// test let
-// "image/" plus arbitrary trailing text through to Google verbatim.
-const ALLOWED_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"]);
-// Roughly 8 MB of base64, comfortably inside the route's 16 MB body cap. The
-// body limit alone let a caller park a 16 MB buffer per in-flight request.
-const MAX_IMAGE_BASE64_LENGTH = 8 * 1024 * 1024;
+// The model a receipt is read with when the usual one is busy, or has misread
+// it twice (see server/receipt-reader.mjs).
+const DEFAULT_ESCALATION_MODEL = "gemini-3.5-flash";
 // Without a deadline, a hung upstream connection pinned a socket and its
 // buffer indefinitely.
 const UPSTREAM_TIMEOUT_MS = 90_000;
-
-const PROMPT_TEXT = `You are an expert receipt parser. Extract only what is directly shown on the receipt.
-
-CRITICAL RULE: The price field is ALWAYS the single price shown next to each item on the receipt.
-
-Discount field rules:
-- Set discount to 0 UNLESS the receipt explicitly shows BOTH an original/regular price AND a final/reduced price for the same item
-- Example: "Item $20 (reg $25)" → price: 20, discount: 5
-- Example: "Item $20" with "Discount -$5" nearby → price: 20, discount: 0 (don't guess original price)
-- NEVER calculate or infer discount amounts - only extract if both prices are shown
-
-Rules:
-
-1. For each item, extract the ONE price shown next to it on the receipt - this is the amount the customer paid.
-2. Extract discount ONLY if the receipt shows an original price and a final price for that item. Then discount = original - final.
-3. Never invent or infer a discount amount - if only one price is shown, discount is always 0.
-4. Preserve item order exactly as it appears on the receipt.
-5. Ignore store addresses, phone numbers, loyalty info, payment methods, card numbers, receipt IDs.
-
-ITEM CODES - read these carefully, they matter as much as the prices:
-
-5a. Most receipts print a product code beside or under each item: a SKU, PLU, UPC, DPCI or article number. It is usually a run of 4-14 digits, often zero-padded, sitting to the left of the item name or directly beneath it. Return it verbatim as itemCode, digits only, KEEPING LEADING ZEROS ("007874203922", not 7874203922).
-5b. Look for the code on the line above and the line below the item name too. Many receipts (Target, Costco, Walmart) put the code on its own line next to the item rather than inline with the price.
-5c. If a line shows a code and a name, they belong to the same item. Do not emit the code as a separate item.
-5d. Use null for itemCode only when that item genuinely prints no code. Do not skip the field because it looked unimportant.
-5e. Never use as an item code: the receipt/transaction number, a card number, a phone number, a store number, a date, a time, a quantity, a weight, or a loyalty number. Those are document-level, not item-level - a real item code appears once, beside one item.
-6. Do not invent items.
-7. If text is unclear, make the best reasonable interpretation.
-8. Return valid JSON only - no markdown, no explanations, just JSON.
-9. All prices must be numeric values (positive).
-10. Extract subtotal, tax, and total from the receipt.
-11. If confidence is low for an item name, still include the item but add a lowConfidence flag.
-
-Return JSON in exactly this format, with no backticks or markdown:
-{
-  "storeName": "Store Name or null",
-  "subtotal": 0.00,
-  "tax": 0.00,
-  "total": 0.00,
-  "items": [
-    {
-      "name": "Item Name",
-      "itemCode": "007874203922 or null",
-      "price": 0.00,
-      "discount": 0.00,
-      "lowConfidence": false
-    }
-  ]
-}
-
-Return ONLY valid JSON. No other text.`;
-
-// Codes end up in lookup keys and on screen, so keep them to what a SKU
-// actually is. Anything else the model puts in the field -- the string "null",
-// a store name, a card number it was told not to read -- is dropped rather
-// than passed on as if it were a fact about the item.
-// Grocery PLUs are four digits, five with an organic prefix; SKUs and UPCs run
-// to twelve or fourteen. The floor was four, which rejected nothing real but
-// also nothing useful -- kept, because a one- to three-digit "code" is a
-// quantity or a line number, not a product.
-const ITEM_CODE_RE = /^\d{4,20}$/;
-
-function normalizeItemCode(value) {
-  const code = typeof value === "string" ? value.trim() : typeof value === "number" ? String(value) : "";
-  return ITEM_CODE_RE.test(code) ? code : null;
-}
-
-// Validate receipt data and reconcile discount handling.
-// Prices shown on receipt are what customer actually paid.
-// Discounts shown are only applied if the math requires it.
-function validateAndReconcileReceipt(data) {
-  if (!data.items || !Array.isArray(data.items)) {
-    return data;
-  }
-
-  data.items = data.items.map((item) => ({ ...item, itemCode: normalizeItemCode(item?.itemCode) }));
-
-  const tax = Number(data.tax) || 0;
-  const total = Number(data.total) || 0;
-  const expectedSubtotal = total - tax;
-
-  // First, try prices as-is (without applying discounts)
-  // This assumes prices shown are what customer paid
-  let sumWithoutDiscounts = 0;
-  data.items.forEach((item) => {
-    const price = Number(item.price) || 0;
-    sumWithoutDiscounts += price;
-  });
-
-  const withoutDiscountMatch = Math.abs(sumWithoutDiscounts - expectedSubtotal) < 0.01;
-
-  if (withoutDiscountMatch) {
-    // Prices as shown match the total - discounts are informational only
-    // Remove all discount metadata
-    data.items = data.items.map((item) => ({
-      ...item,
-      discount: 0
-    }));
-    return data;
-  }
-
-  // If prices alone don't match, check if we need to apply the discounts
-  let sumWithDiscounts = 0;
-  data.items.forEach((item) => {
-    const price = Number(item.price) || 0;
-    const discount = Number(item.discount) || 0;
-    sumWithDiscounts += price - discount;
-  });
-
-  const withDiscountMatch = Math.abs(sumWithDiscounts - expectedSubtotal) < 0.01;
-
-  if (withDiscountMatch) {
-    // Discounts need to be applied - keep them
-    return data;
-  }
-
-  // If neither works, return as-is (let client handle)
-  return data;
-}
 
 // Raised when a user has a stored key that can no longer be decrypted — most
 // likely because TOKEN_ENCRYPTION_KEY was rotated.
@@ -166,6 +44,15 @@ export function hasServerGeminiKey() {
 
 export function serverGeminiModel() {
   return process.env.GEMINI_MODEL || DEFAULT_MODEL;
+}
+
+export function escalationGeminiModel() {
+  return process.env.GEMINI_ESCALATION_MODEL || DEFAULT_ESCALATION_MODEL;
+}
+
+/** Whether a model id is safe to put in the request URL. */
+export function isValidModelName(model) {
+  return MODEL_RE.test(model);
 }
 
 // A user's stored key, with the address the account is under (which decides
@@ -251,9 +138,11 @@ export async function resolveApiKeyOrRespond(prisma, req, res) {
  *
  * Resolves to { ok, status, text }. Upstream failures are reported, not thrown
  * -- each route words its own error, and a 429 from Google is not a bug here.
+ *
+ * @param {{ apiKey: string, model: string, parts: object[], tools?: object[], generationConfig?: object, timeoutMs?: number }} call
  */
-export async function callGemini({ apiKey, model, parts, tools }) {
-  if (!MODEL_RE.test(model)) {
+export async function callGemini({ apiKey, model, parts, tools, generationConfig, timeoutMs = UPSTREAM_TIMEOUT_MS }) {
+  if (!isValidModelName(model)) {
     return { ok: false, status: 400, text: "Invalid model name." };
   }
 
@@ -270,8 +159,8 @@ export async function callGemini({ apiKey, model, parts, tools }) {
   const upstream = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-    body: JSON.stringify({ contents: [{ parts }], ...(tools ? { tools } : {}) }),
-    signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS)
+    body: JSON.stringify({ contents: [{ parts }], ...(tools ? { tools } : {}), ...(generationConfig ? { generationConfig } : {}) }),
+    signal: AbortSignal.timeout(timeoutMs)
   });
 
   console.log(`Gemini response received in ${Date.now() - startTime}ms`);
@@ -338,7 +227,6 @@ export function parseJsonFromReply(text) {
 }
 
 export function registerGemini(app, requireAuth, prisma) {
-
   // Non-secret config for the browser: the model, whether a shared key is
   // available to *this* account, and whether it has saved a personal key that
   // can still be read. The key values themselves are deliberately never
@@ -394,57 +282,6 @@ export function registerGemini(app, requireAuth, prisma) {
     } catch (error) {
       console.error("Failed to clear Gemini key:", error);
       res.status(500).json({ error: "Could not clear the key." });
-    }
-  });
-
-  // Proxy a single receipt image to Gemini using the resolved server-held key.
-  app.post("/api/gemini/parse", requireAuth, async (req, res) => {
-    const apiKey = await resolveApiKeyOrRespond(prisma, req, res);
-    if (!apiKey) return;
-
-    const imageBase64 = typeof req.body?.imageBase64 === "string" ? req.body.imageBase64 : "";
-    const mimeType = typeof req.body?.mimeType === "string" ? req.body.mimeType : "";
-    const model = String(req.body?.model || serverGeminiModel());
-
-    if (!imageBase64 || !mimeType) {
-      return res.status(400).json({ error: "imageBase64 and mimeType are required." });
-    }
-    if (!ALLOWED_MIME_TYPES.has(mimeType)) {
-      return res.status(400).json({ error: "Unsupported image type." });
-    }
-    if (imageBase64.length > MAX_IMAGE_BASE64_LENGTH) {
-      return res.status(413).json({ error: "That image is too large. Try a smaller photo." });
-    }
-    if (!MODEL_RE.test(model)) {
-      return res.status(400).json({ error: "Invalid model name." });
-    }
-
-    try {
-      console.log("Sending request to Gemini...");
-      const upstream = await callGemini({
-        apiKey,
-        model,
-        parts: [{ text: PROMPT_TEXT }, { inlineData: { mimeType, data: imageBase64 } }]
-      });
-
-      if (!upstream.ok) {
-        console.error("Gemini upstream error:", upstream.status, upstream.text.slice(0, 300));
-        return res.status(upstream.status === 400 ? 400 : 502).json({
-          error: `Receipt parsing failed: ${describeUpstreamError(upstream)}`
-        });
-      }
-
-      console.log("Parsing and validating receipt data...");
-      const parsed = JSON.parse(extractResponseText(upstream.text));
-      const validated = validateAndReconcileReceipt(parsed);
-      console.log("Receipt validation complete");
-      res.type("application/json").json(validated);
-    } catch (error) {
-      console.error("Gemini proxy failed:", error);
-      if (error?.name === "TimeoutError" || error?.name === "AbortError") {
-        return res.status(504).json({ error: "The receipt parser took too long. Try again." });
-      }
-      res.status(502).json({ error: `Could not reach the receipt parser: ${error?.message}` });
     }
   });
 }

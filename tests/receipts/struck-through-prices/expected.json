@@ -1,0 +1,10 @@
+{
+  "shows": "An app order with the old price struck through beside the new one.",
+  "storeName": "Clay Oven Kitchen",
+  "tax": 0.99,
+  "total": 13.27,
+  "lines": [
+    ["SPICY CHICKEN SANDWICH", 7.29],
+    ["SPICY WRAP", 4.99]
+  ]
+}

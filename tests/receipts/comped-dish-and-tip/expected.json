@@ -1,0 +1,15 @@
+{
+  "shows": "A dish taken off the bill, a free side, and a tip paid on top of the total.",
+  "storeName": "Juniper Grill",
+  "tax": 5.58,
+  "total": 82.53,
+  "lines": [
+    ["MARGARITA CHICKEN", 15.99],
+    ["CAJUN PASTA", 17.49],
+    ["SMOKEHOUSE COMBO", 21.99],
+    ["UPGRADE LOADED MASH", 1.5],
+    ["LEMONADE", 7.98],
+    ["MOLTEN CAKE", 0],
+    ["TIP", 12]
+  ]
+}
