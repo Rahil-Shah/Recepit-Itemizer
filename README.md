@@ -556,6 +556,9 @@ Gemini read the photos for real:
 E2E_GEMINI=live GEMINI_API_KEY=your_key npm run test:e2e
 ```
 
+It also opens the app on three phone sizes, and checks that dark mode works there and that nothing in the
+header or on a tab runs off the screen.
+
 CI runs both, as `e2e` and `e2e-live`. The live one needs a `GEMINI_API_KEY` repository secret
 (**Settings → Secrets and variables → Actions**) and fails without it. A key of its own is best, so
 tests don't use up the app's quota.
