@@ -5349,6 +5349,18 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
   }
 }
 
+/* The smallest phones: closer together, so Log out stays on the screen. */
+@media (max-width: 380px) {
+  .appbar-actions {
+    gap: 0;
+  }
+
+  .appbar-actions .btn {
+    min-width: 36px;
+    padding: 0 8px;
+  }
+}
+
 /* ---- Touch ---- */
 /* Coarse pointers get the larger targets; the desktop keeps its rhythm. */
 @media (pointer: coarse) {
@@ -5358,6 +5370,15 @@ body:not([data-tab="budgeting"]) .loading-overlay[data-for="budgeting"] {
   .txn-menu-trigger {
     width: 36px;
     height: 36px;
+  }
+
+  .theme-toggle {
+    width: 40px;
+    height: 40px;
+  }
+
+  .tab-button {
+    min-height: 40px;
   }
 
   .line-select {
